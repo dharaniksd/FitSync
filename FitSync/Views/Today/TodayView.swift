@@ -53,6 +53,7 @@ struct TodayView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     Text(now, format: .dateTime.weekday(.wide).month(.wide).day())
+                        .font(.subheadline)
                         .foregroundStyle(.secondary)
                     HomeWeek(dates: weekDates, sessions: allSessions)
                     ActivePlanHomeCard(plan: plans.first, active: activeSessions.first,

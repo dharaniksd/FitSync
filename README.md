@@ -16,7 +16,7 @@ FitSync helps you plan workouts on iPhone, log sets as you train, and review you
 
 ## Technology
 
-The app uses Swift and SwiftUI, SwiftData for workout records, HealthKit for Apple Health integration and WatchConnectivity for training updates. WidgetKit and App Groups support the widget extension. The iOS source directory retains its original name, `GYM`.
+The app uses Swift and SwiftUI, SwiftData for workout records, HealthKit for Apple Health integration and WatchConnectivity for training updates. WidgetKit and App Groups support the widget extension. The iOS source directory is `FitSync`, with `FitSyncApp.swift` as the entry point.
 
 ## Build and run
 

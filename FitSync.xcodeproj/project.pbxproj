@@ -24,7 +24,7 @@
 		31AC90C030D57EFE00EDBE30 /* CoachChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31AC90BF30D57EFE00EDBE30 /* CoachChatView.swift */; };
 		342F6F307BC44811BD65EF4C /* TodayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F52C6F9DBC7449BDAC187A04 /* TodayView.swift */; };
 		3D4B6555C238415480F39A62 /* YouTubeWebView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE63B56A2BA1432E9DD5A7B4 /* YouTubeWebView.swift */; };
-		47771A0CF63A4B39BA862750 /* GYMApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3EFB4E65A614FF1A7092440 /* GYMApp.swift */; };
+		47771A0CF63A4B39BA862750 /* FitSyncApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3EFB4E65A614FF1A7092440 /* FitSyncApp.swift */; };
 		5A1B2C3D4E5F6A7B8C9D0E1F /* ImportManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1B2C3D4E5F6A7B8C9D0E1E /* ImportManager.swift */; };
 		658ACAFF2CFF532DA275ED81 /* AwardViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F80560712365CEBB2A64781 /* AwardViews.swift */; };
 		68596134DFC84AB8A59CDE8C /* ExercisesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6981A76265544CC9838FB87 /* ExercisesView.swift */; };
@@ -179,7 +179,7 @@
 		BD17BE38E17D43DA95D695ED /* SessionExercise.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionExercise.swift; sourceTree = "<group>"; };
 		BE63B56A2BA1432E9DD5A7B4 /* YouTubeWebView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YouTubeWebView.swift; sourceTree = "<group>"; };
 		C2D3E4F505060708091A0B0C /* AttendanceCalendarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AttendanceCalendarView.swift; sourceTree = "<group>"; };
-		C3EFB4E65A614FF1A7092440 /* GYMApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GYMApp.swift; sourceTree = "<group>"; };
+		C3EFB4E65A614FF1A7092440 /* FitSyncApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FitSyncApp.swift; sourceTree = "<group>"; };
 		C4D9A91A06E944A3A8D7F8B2 /* AttendanceRecord.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AttendanceRecord.swift; sourceTree = "<group>"; };
 		CC808455FF725AB9BFB0E639 /* AwardEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AwardEngine.swift; sourceTree = "<group>"; };
 		D1AA5B74C3494DD1A9CF5A15 /* WorkoutDataExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutDataExporter.swift; sourceTree = "<group>"; };
@@ -325,7 +325,7 @@
 		86DB1BB460254C699FEFB6F1 /* FitSync */ = {
 			isa = PBXGroup;
 			children = (
-				C3EFB4E65A614FF1A7092440 /* GYMApp.swift */,
+				C3EFB4E65A614FF1A7092440 /* FitSyncApp.swift */,
 				1CBF0200A33442FBB0028DFE /* SeedData.swift */,
 				2F80560712365CEBB2A64781 /* AwardViews.swift */,
 				ABF2E471D0D25AE99DB5F903 /* AwardStore.swift */,
@@ -342,7 +342,7 @@
 				BC5A0618CC854AACA1AEF200 /* Preview Content */,
 			);
 			name = FitSync;
-			path = GYM;
+			path = FitSync;
 			sourceTree = "<group>";
 		};
 		9A1B2C3D4E5F6A7B8C9D0E1A /* ViewModels */ = {
@@ -630,7 +630,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				47771A0CF63A4B39BA862750 /* GYMApp.swift in Sources */,
+				47771A0CF63A4B39BA862750 /* FitSyncApp.swift in Sources */,
 				C6F634F98B2543B891A85550 /* Exercise.swift in Sources */,
 				BD8BD6DBC3A747BE9E0494B2 /* ExerciseMedia.swift in Sources */,
 				BC4FD848DED14E9AA9766BC2 /* WorkoutTemplate.swift in Sources */,
@@ -942,7 +942,7 @@
 				CODE_SIGN_ENTITLEMENTS = FitSyncApp.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_ASSET_PATHS = "\"GYM/Preview Content\"";
+				DEVELOPMENT_ASSET_PATHS = "\"FitSync/Preview Content\"";
 				DEVELOPMENT_TEAM = YZP837D2JN;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -983,7 +983,7 @@
 				CODE_SIGN_ENTITLEMENTS = FitSyncApp.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_ASSET_PATHS = "\"GYM/Preview Content\"";
+				DEVELOPMENT_ASSET_PATHS = "\"FitSync/Preview Content\"";
 				DEVELOPMENT_TEAM = YZP837D2JN;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;

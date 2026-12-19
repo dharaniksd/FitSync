@@ -40,7 +40,7 @@ struct ActivePlanHomeCard: View {
             if let active {
                 Label(active.isPaused ? "Paused" : "In progress", systemImage: "circle.fill")
                     .foregroundStyle(.green)
-                WorkoutName(session: active).font(.title.bold())
+                WorkoutName(session: active).font(.headline)
                 WorkoutClock(session: active)
                 let count = active.sessionExercises.filter(\.isComplete).count
                 let total = active.sessionExercises.count
@@ -59,7 +59,7 @@ struct ActivePlanHomeCard: View {
                 Text("Starts \(plan.startDate.formatted(date: .long, time: .omitted))")
             } else if let day = progress?.next {
                 Label("Up Next", systemImage: "dumbbell.fill")
-                Text(day.label).font(.title.bold())
+                Text(day.label).font(.headline)
                 let seconds = day.exercises.reduce(0) { $0 + max(1, $1.sets) * 45 + max(0, $1.sets - 1) * $1.restSeconds }
                 Text("\(day.exercises.count) exercises · About \(max(1, (seconds + 30) / 60)) min")
                     .foregroundStyle(.secondary)
@@ -76,7 +76,7 @@ struct ActivePlanHomeCard: View {
                 }
             } else if let session = sessions.first(where: { $0.isFinished && Calendar.current.isDateInToday($0.date) }) {
                 Label("Workout complete", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-                WorkoutName(session: session).font(.title.bold())
+                WorkoutName(session: session).font(.headline)
                 let sets = session.sessionExercises.reduce(0) { $0 + $1.sets.filter(\.isLogged).count }
                 Text("\(WorkoutSession.formattedDuration(session.duration)) · \(sets) sets").foregroundStyle(.secondary)
                 NavigationLink(value: session) {
@@ -84,7 +84,7 @@ struct ActivePlanHomeCard: View {
                 }
             } else {
                 Label("Today’s workout", systemImage: "dumbbell.fill")
-                Text("Ready to train?").font(.title.bold())
+                Text("Ready to train?").font(.headline)
                 Text("Choose a routine or start an empty workout.").foregroundStyle(.secondary)
                 Button(action: quickStart) {
                     Label("Start Workout", systemImage: "play.fill").frame(maxWidth: .infinity)
@@ -153,7 +153,7 @@ struct WeeklySummary: View {
         let streak = TrainingAttendance.streak(trained)
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout()) : AnyLayout(HStackLayout())
         VStack(alignment: .leading, spacing: 10) {
-            Text("This Week").font(.title2.bold())
+            Text("This Week").font(.subheadline.bold())
             layout {
                 metric(Text("\(week.count)"), "Workouts")
                 Divider()
@@ -169,8 +169,8 @@ struct WeeklySummary: View {
 
     private func metric(_ value: Text, _ label: LocalizedStringKey) -> some View {
         VStack {
-            value.font(.title3.bold())
-            Text(label).font(.subheadline).foregroundStyle(.secondary)
+            value.font(.headline)
+            Text(label).font(.caption).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)
     }
@@ -182,7 +182,7 @@ struct RecentActivity: View {
     var body: some View {
         if !sessions.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
-                Text("Recent Activity").font(.title2.bold())
+            Text("Recent Activity").font(.headline)
                 ForEach(sessions) { session in
                     NavigationLink(value: session) {
                         HStack {

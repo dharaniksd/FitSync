@@ -1,11 +1,11 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
-export GYM_RESOURCES="$PWD/GYM"
+export GYM_RESOURCES="$PWD/FitSync"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/Sources/Awards" "$work/Tests/AwardsTests"
-cp GYM/AwardEngine.swift "$work/Sources/Awards/"
+cp FitSync/AwardEngine.swift "$work/Sources/Awards/"
 cp AwardTests/AwardTests.swift "$work/Tests/AwardsTests/"
 cat > "$work/Package.swift" <<'PACKAGE'
 // swift-tools-version: 6.0

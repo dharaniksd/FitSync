@@ -2,7 +2,7 @@ import Testing
 import Foundation
 @testable import Awards
 
-private let root = URL(fileURLWithPath: ProcessInfo.processInfo.environment["GYM_RESOURCES"] ?? "GYM")
+private let root = URL(fileURLWithPath: ProcessInfo.processInfo.environment["GYM_RESOURCES"] ?? "FitSync")
 private func load() throws -> (AwardCatalog,AwardCatalog.Rewards) {
     try AwardCatalog.decode(Data(contentsOf: root.appendingPathComponent("achievements.json")),
                             rewards: Data(contentsOf: root.appendingPathComponent("xp_ranks.json")))
