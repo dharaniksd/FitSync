@@ -7,6 +7,8 @@ struct WorkoutPlansView: View {
     @Query private var allPlans: [WorkoutPlan]
     @Environment(\.modelContext) private var modelContext
 
+    @State private var deletion: LibraryDeletion?
+    @State private var seedFailed = false
     @State private var showingNewPlan = false
     @State private var selectedGoalFilter: FitnessGoal? = nil
     @State private var selectedExpertiseFilter: ExpertiseLevel? = nil
@@ -35,6 +37,7 @@ struct WorkoutPlansView: View {
             if let plan = activePlan {
                 Section {
                     ActivePlanBannerView(plan: plan)
+                        .planDeletion(plan, selection: $deletion)
                 } header: {
                     Label("Active Plan", systemImage: "play.circle.fill")
                         .foregroundStyle(.green)
@@ -82,10 +85,11 @@ struct WorkoutPlansView: View {
                 Section {
                     ForEach(filteredDefaultPlans) { plan in
                         NavigationLink {
-                            PlanDetailView(plan: plan)
+                            PlanDetailView(id: plan.persistentModelID)
                         } label: {
                             PlanRowView(plan: plan)
                         }
+                        .planDeletion(plan, selection: $deletion)
                     }
                 } header: {
                     Label("Recommended Plans", systemImage: "star.fill")
@@ -99,10 +103,11 @@ struct WorkoutPlansView: View {
                 Section {
                     ForEach(myCustomPlans) { plan in
                         NavigationLink {
-                            PlanDetailView(plan: plan)
+                            PlanDetailView(id: plan.persistentModelID)
                         } label: {
                             PlanRowView(plan: plan)
                         }
+                        .planDeletion(plan, selection: $deletion)
                     }
                 } header: {
                     Label("My Plans", systemImage: "person.fill")
@@ -131,22 +136,65 @@ struct WorkoutPlansView: View {
         .sheet(isPresented: $showingNewPlan) {
             NewPlanView()
         }
+        .modifier(LibraryDeletionDialog(selection: $deletion))
         .onAppear {
-            seedDefaultPlansIfNeeded()
+            do {
+                try SeedData.seedPlansIfNeeded(in: modelContext)
+            } catch {
+                seedFailed = true
+            }
+        }
+        .alert("Couldn’t load recommended plans. Reopen Plans to try again.", isPresented: $seedFailed) {
+            Button("OK", role: .cancel) {}
         }
     }
+}
 
-    private func seedDefaultPlansIfNeeded() {
-        if !allPlans.contains(where: { $0.isDefaultPlan }) {
-            for plan in DefaultPlansBuilder.allDefaultPlans() {
-                modelContext.insert(plan)
-            }
-        } else if !allPlans.contains(where: { $0.isDefaultPlan && $0.title == DefaultPlansBuilder.phaseThreeTitle }) {
-            modelContext.insert(DefaultPlansBuilder.phaseThree())
-        } else {
-            return
+private extension View {
+    func planDeletion(_ plan: WorkoutPlan, selection: Binding<LibraryDeletion?>) -> some View {
+        // A destructive swipe role removes the row visually before confirmation.
+        let button = Button {
+            selection.wrappedValue = .plan(plan)
+        } label: {
+            Label("Delete", systemImage: "trash")
         }
-        try? modelContext.save()
+        return swipeActions(allowsFullSwipe: false) { button.tint(.red) }
+            .contextMenu { button }
+    }
+}
+
+struct LibraryDeletionDialog: ViewModifier {
+    @Environment(\.modelContext) private var context
+    @Binding var selection: LibraryDeletion?
+    var onSuccess: () -> Void = {}
+    @State private var failed = false
+
+    func body(content: Content) -> some View {
+        content
+            .alert("Delete “\(selection?.title ?? "")”?", isPresented: Binding(
+                get: { selection != nil },
+                set: { if !$0 { selection = nil } }
+            ), presenting: selection) { item in
+                Button("Delete", role: .destructive) {
+                    do {
+                        selection = nil
+                        try item.perform(in: context)
+                        onSuccess()
+                    } catch {
+                        failed = true
+                    }
+                }
+                Button("Cancel", role: .cancel) { item.cancel() }
+            } message: { item in
+                if item.isActive {
+                    Text("This permanently deletes your active plan. Your current workout and history will be kept.")
+                } else {
+                    Text("This can’t be undone. Your current workout and history will be kept.")
+                }
+            }
+            .alert("Couldn’t delete this item. Please try again.", isPresented: $failed) {
+                Button("OK", role: .cancel) {}
+            }
     }
 }
 
@@ -159,7 +207,7 @@ struct ActivePlanBannerView: View {
     var body: some View {
         let progress = PlanProgress(plan: plan, sessions: sessions)
         NavigationLink {
-            PlanDetailView(plan: plan)
+            PlanDetailView(id: plan.persistentModelID)
         } label: {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 12) {

@@ -168,7 +168,7 @@ final class WorkoutDataExporter {
                 estimatedCaloriesBurned: session.estimatedCaloriesBurned,
                 sourcePlanId: session.sourcePlanId,
                 sourcePlanDayId: session.sourcePlanDayId,
-                name: session.template?.title ?? "Untitled",
+                name: session.template?.title ?? session.savedWorkoutName ?? "Untitled",
                 date: session.date,
                 durationSeconds: session.duration,
                 notes: session.notes,
@@ -298,7 +298,8 @@ extension WorkoutDataExporter {
     ) throws -> [UUID: (plan: UUID, day: UUID)] {
         guard !entries.isEmpty else { return [:] }
         var plans = try context.fetch(FetchDescriptor<WorkoutPlan>())
-        if entries.contains(where: \.isDefault), !plans.contains(where: \.isDefaultPlan) {
+        if entries.contains(where: \.isDefault), !plans.contains(where: \.isDefaultPlan),
+           try !LibrarySeed.contains("plans.v1", in: context) {
             for plan in DefaultPlansBuilder.allDefaultPlans() {
                 context.insert(plan)
                 plans.append(plan)

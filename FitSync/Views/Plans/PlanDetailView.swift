@@ -4,10 +4,26 @@ import SwiftData
 // MARK: - PlanDetailView
 
 struct PlanDetailView: View {
+    let id: PersistentIdentifier
+    @Environment(\.dismiss) private var dismiss
+    @Query private var allPlans: [WorkoutPlan]
+
+    var body: some View {
+        if let plan = allPlans.first(where: { $0.persistentModelID == id }) {
+            PlanDetailContent(plan: plan, allPlans: allPlans)
+        } else {
+            // Another tab may have deleted the plan while this destination was hidden.
+            Color.clear.onAppear { dismiss() }
+        }
+    }
+}
+
+private struct PlanDetailContent: View {
     let plan: WorkoutPlan
     @Environment(\.modelContext) private var modelContext
     @Query private var sessions: [WorkoutSession]
-    @Query private var allPlans: [WorkoutPlan]
+    let allPlans: [WorkoutPlan]
+    @State private var saveFailed = false
 
     @State private var showingStartConfirm = false
     @State private var showingStopConfirm = false
@@ -252,7 +268,7 @@ struct PlanDetailView: View {
             isPresented: $showingStartConfirm,
             titleVisibility: .visible
         ) {
-            Button("Start Plan") { activatePlan() }
+            Button("Start Plan") { setActive(true) }
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("Any currently active plan will be deactivated. You can stop this plan at any time.")
@@ -262,10 +278,13 @@ struct PlanDetailView: View {
             isPresented: $showingStopConfirm,
             titleVisibility: .visible
         ) {
-            Button("Stop Plan", role: .destructive) { deactivatePlan() }
+            Button("Stop Plan", role: .destructive) { setActive(false) }
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("Your progress will be kept. You can resume this plan later.")
+        }
+        .alert("Couldn’t update the active plan. Please try again.", isPresented: $saveFailed) {
+            Button("OK", role: .cancel) {}
         }
         .sheet(item: $logDay) { day in
             PlanWorkoutLogView(plan: plan, planDay: day)
@@ -289,16 +308,18 @@ struct PlanDetailView: View {
         }
     }
 
-    private func activatePlan() {
-        allPlans.filter { $0.isActive }.forEach { $0.isActive = false }
-        plan.isActive = true
-        plan.startDate = startDate
-        try? modelContext.save()
-    }
-
-    private func deactivatePlan() {
-        plan.isActive = false
-        try? modelContext.save()
+    private func setActive(_ active: Bool) {
+        do {
+            try LibraryWrite.save(in: modelContext) {
+                if active {
+                    allPlans.filter { $0.isActive }.forEach { $0.isActive = false }
+                    plan.startDate = startDate
+                }
+                plan.isActive = active
+            }
+        } catch {
+            saveFailed = true
+        }
     }
 }
 

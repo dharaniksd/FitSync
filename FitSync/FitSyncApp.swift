@@ -74,6 +74,7 @@ private final class WorkoutStore {
             Exercise.self,
             ExerciseMedia.self,
             WorkoutTemplate.self,
+            LibrarySeed.self,
             TemplateItem.self,
             WorkoutSession.self,
             SessionExercise.self,
@@ -112,7 +113,7 @@ private final class WorkoutStore {
             let opened = try await Task.detached(priority: .userInitiated) {
                 try ModelContainer(for: schema, configurations: [modelConfiguration])
             }.value
-            SeedData.insertIfNeeded(into: opened.mainContext)
+            try SeedData.insertIfNeeded(into: opened.mainContext)
             container = opened
             await Task.detached(priority: .utility) { backup.commit() }.value
         } catch {

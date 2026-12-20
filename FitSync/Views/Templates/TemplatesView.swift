@@ -6,7 +6,7 @@ struct TemplatesView: View {
     @Query(sort: \WorkoutTemplate.createdAt, order: .reverse) private var templates: [WorkoutTemplate]
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var showingAdd = false
-    @State private var selectedTemplate: WorkoutTemplate?
+    @State private var deletion: LibraryDeletion?
     @State private var existingWorkout = false
     @State private var startFailed = false
     @State private var navigateToSession = false
@@ -39,6 +39,7 @@ struct TemplatesView: View {
                 .padding(.bottom, 28)
             }
             .background(Color(.systemGroupedBackground))
+            .modifier(LibraryDeletionDialog(selection: $deletion))
             .navigationTitle("Templates")
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $searchText, prompt: "Search templates")
@@ -69,8 +70,10 @@ struct TemplatesView: View {
                     }
                 }
             }
-            .navigationDestination(for: WorkoutTemplate.self) { template in
-                TemplateDetailView(template: template)
+            .navigationDestination(for: PersistentIdentifier.self) { id in
+                if let template = templates.first(where: { $0.persistentModelID == id }) {
+                    TemplateDetailView(template: template)
+                }
             }
             .alert("Couldn’t check for an existing workout. Please try again.", isPresented: $startFailed) {
                 Button("OK", role: .cancel) {}
@@ -136,7 +139,7 @@ struct TemplatesView: View {
                     }
                     Divider()
                     Button(role: .destructive) {
-                        context.delete(template)
+                        deletion = .template(template)
                     } label: {
                         Label("Delete", systemImage: "trash")
                     }
@@ -225,7 +228,7 @@ private struct TemplateCard: View {
         let sets = template.items.reduce(0) { $0 + max(0, $1.defaultSets) }
 
         VStack(spacing: 14) {
-            NavigationLink(value: template) {
+            NavigationLink(value: template.persistentModelID) {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(spacing: 12) {
                         Image(systemName: "dumbbell.fill")
@@ -339,6 +342,8 @@ struct TemplateRowView: View {
 
 struct TemplateDetailView: View {
     @Bindable var template: WorkoutTemplate
+    @Environment(\.dismiss) private var dismiss
+    @State private var deletion: LibraryDeletion?
     @Environment(\.modelContext) private var context
     @State private var showingEdit = false
     @State private var activeSession: WorkoutSession?
@@ -453,11 +458,19 @@ struct TemplateDetailView: View {
             .padding(.bottom, 28)
         }
         .background(Color(.systemGroupedBackground))
+        .modifier(LibraryDeletionDialog(selection: $deletion, onSuccess: { dismiss() }))
         .navigationTitle(template.title)
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button("Edit") { showingEdit = true }
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button(role: .destructive) {
+                    deletion = .template(template)
+                } label: {
+                    Label("Delete Template", systemImage: "trash")
+                }
             }
         }
         .sheet(isPresented: $showingEdit) {
@@ -513,6 +526,8 @@ struct AddEditTemplateView: View {
     @Environment(\.dismiss) private var dismiss
     @Query(sort: \Exercise.name) private var allExercises: [Exercise]
 
+    @State private var submitting = false
+    @State private var saveFailed = false
     var template: WorkoutTemplate?
 
     @State private var title = ""
@@ -569,8 +584,11 @@ struct AddEditTemplateView: View {
                     Button("Cancel") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { save() }.disabled(!isValid)
+                    Button("Save") { save() }.disabled(submitting || !isValid)
                 }
+            }
+            .alert("Couldn’t save the template. Please try again.", isPresented: $saveFailed) {
+                Button("OK", role: .cancel) {}
             }
             .onAppear { populateFields() }
             .sheet(isPresented: $showingAddExercise) {
@@ -593,8 +611,18 @@ struct AddEditTemplateView: View {
 
     private func save() {
         let trimmed = title.trimmingCharacters(in: .whitespaces)
-        guard !trimmed.isEmpty else { return }
+        guard !submitting, !trimmed.isEmpty else { return }
+        submitting = true
+        do {
+            try LibraryWrite.save(in: context) { applyChanges(title: trimmed) }
+            dismiss()
+        } catch {
+            submitting = false
+            saveFailed = true
+        }
+    }
 
+    private func applyChanges(title trimmed: String) {
         let t: WorkoutTemplate
         if let existing = template {
             t = existing
@@ -613,9 +641,6 @@ struct AddEditTemplateView: View {
             item.exercise = exercise
             context.insert(item)
         }
-
-        try? context.save()
-        dismiss()
     }
 }
 

@@ -12,7 +12,7 @@ struct ActivePlanHomeCard: View {
         VStack(alignment: .leading, spacing: 12) {
             let progress = plan.map { PlanProgress(plan: $0, sessions: sessions) }
             if let plan, let progress {
-                NavigationLink(value: plan) {
+                NavigationLink(value: plan.persistentModelID) {
                     Label("View Full Schedule", systemImage: "calendar")
                     Spacer()
                     Image(systemName: "chevron.right")

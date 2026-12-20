@@ -104,8 +104,8 @@ struct TodayView: View {
                     ActiveSessionView(session: session)
                 }
             }
-            .navigationDestination(for: WorkoutPlan.self) { plan in
-                PlanDetailView(plan: plan)
+            .navigationDestination(for: PersistentIdentifier.self) { id in
+                PlanDetailView(id: id)
             }
             .navigationDestination(for: WorkoutPicker.self) { picker in
                 switch picker {
@@ -120,6 +120,7 @@ struct TodayView: View {
             }
         }
         .modifier(WorkoutBar(hidden: path.isEmpty))
+        .onChange(of: plans.first?.persistentModelID) { missingDay = nil }
         .sheet(item: $missingDay) { day in
             if let plan = plans.first {
                 PlanWorkoutLogView(plan: plan, planDay: day)

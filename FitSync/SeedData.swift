@@ -128,7 +128,7 @@ enum SeedData {
         "marching in place", "agility ladder drills"
     ]
 
-    static func insertIfNeeded(into context: ModelContext) {
+    static func insertIfNeeded(into context: ModelContext) throws {
         // Backfill mode: do not early-return when data exists.
 
         let exercises: [(name: String, muscle: String, equipment: String, instructions: String, videoId: String, imageURL: String)] = [
@@ -402,9 +402,13 @@ enum SeedData {
             }
         }
 
-        // Upsert templates by title.
-        let existingTemplates = (try? context.fetch(FetchDescriptor<WorkoutTemplate>())) ?? []
-        var templatesByTitle: [String: WorkoutTemplate] = Dictionary(uniqueKeysWithValues: existingTemplates.map { ($0.title.lowercased(), $0) })
+        guard try !LibrarySeed.contains("templates.v1", in: context) else {
+            try context.save()
+            return
+        }
+        context.insert(LibrarySeed("templates.v1"))
+        let existingTemplates = try context.fetch(FetchDescriptor<WorkoutTemplate>())
+        var templatesByTitle: [String: WorkoutTemplate] = Dictionary(existingTemplates.map { ($0.title.lowercased(), $0) }, uniquingKeysWith: { first, _ in first })
 
         func upsertTemplate(title: String, notes: String) -> WorkoutTemplate {
             let key = title.lowercased()
@@ -493,6 +497,23 @@ enum SeedData {
         ensureItem(template: day5, exerciseName: "Bicycle Crunch", order: 4, sets: 3, reps: 20)
         ensureItem(template: day5, exerciseName: "Plank", order: 5, sets: 3, reps: 45)
 
-        try? context.save()
+        try context.save()
+    }
+}
+
+extension SeedData {
+    static func seedPlansIfNeeded(in modelContext: ModelContext) throws {
+        guard try !LibrarySeed.contains("plans.v1", in: modelContext) else { return }
+        let context = ModelContext(modelContext.container)
+        let allPlans = try context.fetch(FetchDescriptor<WorkoutPlan>())
+        if !allPlans.contains(where: { $0.isDefaultPlan }) {
+            for plan in DefaultPlansBuilder.allDefaultPlans() {
+                context.insert(plan)
+            }
+        } else if !allPlans.contains(where: { $0.isDefaultPlan && $0.title == DefaultPlansBuilder.phaseThreeTitle }) {
+            context.insert(DefaultPlansBuilder.phaseThree())
+        }
+        context.insert(LibrarySeed("plans.v1"))
+        try context.save()
     }
 }

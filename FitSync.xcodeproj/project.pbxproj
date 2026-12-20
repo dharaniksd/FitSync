@@ -341,7 +341,6 @@
 				B8129BC19F4D42358DDE8120 /* ExerciseGIFs */,
 				BC5A0618CC854AACA1AEF200 /* Preview Content */,
 			);
-			name = FitSync;
 			path = FitSync;
 			sourceTree = "<group>";
 		};

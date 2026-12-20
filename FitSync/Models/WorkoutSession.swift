@@ -30,6 +30,7 @@ final class WorkoutSession {
     var completedAt: Date?
     @Attribute var estimatedCaloriesBurned: Double = 0.0
 
+    var savedWorkoutName: String?
     var template: WorkoutTemplate?
     /// ID of the WorkoutPlan this session was started from (nil for free workouts)
     var sourcePlanId: UUID?
@@ -109,6 +110,7 @@ extension WorkoutSession {
         if let sourcePlanDayId, let day = planDays.first(where: { $0.id == sourcePlanDayId }) {
             return day.label
         }
+        if let savedWorkoutName { return savedWorkoutName }
         let title = notes.trimmingCharacters(in: .whitespacesAndNewlines)
         if sourcePlanId == nil && !title.isEmpty { return title }
         return String(localized: "Quick Workout")

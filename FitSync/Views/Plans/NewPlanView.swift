@@ -7,6 +7,8 @@ struct NewPlanView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
 
+    @State private var submitting = false
+    @State private var saveFailed = false
     @State private var title = ""
     @State private var planDescription = ""
     @State private var selectedGoal = UserSettings.shared.profile?.goal ?? FitnessGoal.overallFitness
@@ -93,14 +95,19 @@ struct NewPlanView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Create") { createPlan() }
-                        .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty)
+                        .disabled(submitting || title.trimmingCharacters(in: .whitespaces).isEmpty)
                         .fontWeight(.semibold)
                 }
             }
         }
+        .alert("Couldn’t save the plan. Please try again.", isPresented: $saveFailed) {
+            Button("OK", role: .cancel) {}
+        }
     }
 
     private func createPlan() {
+        guard !submitting else { return }
+        submitting = true
         let plan = WorkoutPlan(
             title: title.trimmingCharacters(in: .whitespaces),
             description: planDescription.trimmingCharacters(in: .whitespaces),
@@ -112,9 +119,13 @@ struct NewPlanView: View {
         for w in 1...selectedDuration.totalWeeks {
             plan.weeks.append(PlanWeek(weekNumber: w, focus: "Week \(w)"))
         }
-        modelContext.insert(plan)
-        try? modelContext.save()
-        dismiss()
+        do {
+            try LibraryWrite.save(in: modelContext) { modelContext.insert(plan) }
+            dismiss()
+        } catch {
+            submitting = false
+            saveFailed = true
+        }
     }
 }
 
