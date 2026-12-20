@@ -257,7 +257,7 @@ struct ActiveSessionView: View {
         .sheet(item: $previewExercise) { exercise in
             ExercisePreviewSheet(exercise: exercise)
         }
-        .confirmationDialog("Finish Workout?", isPresented: $showingFinishConfirm, titleVisibility: .visible) {
+        .alert("Finish Workout?", isPresented: $showingFinishConfirm) {
             Button("Finish") { finishSession() }
             Button("Cancel", role: .cancel) {}
         } message: {
