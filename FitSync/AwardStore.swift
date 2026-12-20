@@ -1,0 +1,166 @@
+import Foundation
+import SwiftData
+import Observation
+
+extension Notification.Name {
+    static let awardHealthChanged = Notification.Name("FitSync.awardHealthChanged")
+}
+
+@Model
+final class AwardArchive {
+    @Attribute(.unique) var account: String
+    var payload: Data
+
+    init(account: String, payload: Data) {
+        self.account = account
+        self.payload = payload
+    }
+}
+
+struct AwardSnapshot: Sendable {
+    let catalog: AwardCatalog
+    let rewards: AwardCatalog.Rewards
+    let ledger: AwardLedger
+    let newIDs: [String]
+    let historical: Bool
+}
+
+actor AwardRepository {
+    private let engine: any AwardEvaluating
+    private let account: String
+
+    init(account: String = "local", engine: any AwardEvaluating = AwardEngine()) {
+        self.account = account
+        self.engine = engine
+    }
+
+    func update(_ container: ModelContainer, target: Int?, firstDay: Int, favorite: String?, weights: [WeightDataPoint]) throws -> AwardSnapshot {
+        let context = ModelContext(container)
+        context.autosaveEnabled = false
+        let accountID = account
+        let archive = try context.fetch(FetchDescriptor<AwardArchive>(predicate: #Predicate { $0.account == accountID })).first
+        let decoder = JSONDecoder()
+        var prior = try archive.map { try decoder.decode(AwardLedger.self, from: $0.payload) } ?? AwardLedger()
+        if archive == nil { prior.firstWeekday = firstDay }
+        let before = prior
+        let now = Date()
+        if let target, (1...7).contains(target), prior.targets.max(by: { $0.key < $1.key })?.value != target {
+            prior.targets[now] = target
+        }
+        func resource(_ name: String) throws -> Data {
+            guard let url = Bundle.main.url(forResource: name, withExtension: "json") else { throw CocoaError(.fileNoSuchFile) }
+            return try Data(contentsOf: url)
+        }
+        let (catalog,rewards) = try AwardCatalog.decode(resource("achievements"), rewards: resource("xp_ranks"))
+        var result = prior
+        if let favorite {
+            if prior.grants[favorite] != nil && !result.favorites.insert(favorite).inserted {
+                result.favorites.remove(favorite)
+            }
+        } else {
+            result = engine.evaluate(try history(context, ledger: prior, weights: weights), catalog: catalog, prior: prior, now: now)
+        }
+        if archive == nil || before != result {
+            let data = try JSONEncoder().encode(result)
+            if let archive { archive.payload = data }
+            else { context.insert(AwardArchive(account: account, payload: data)) }
+            try context.save()
+        }
+        let ids = result.grants.keys.filter { before.grants[$0] == nil }.sorted()
+        let recent = ids.contains { now.timeIntervalSince(result.grants[$0]?.earnedAt ?? .distantPast) < 60 }
+        return AwardSnapshot(catalog: catalog, rewards: rewards, ledger: result, newIDs: ids,
+                             historical: archive == nil || !recent)
+    }
+
+    private func history(_ context: ModelContext, ledger: AwardLedger, weights: [WeightDataPoint]) throws -> AwardHistory {
+        var history = AwardHistory()
+        let sessions = try context.fetch(FetchDescriptor<WorkoutSession>(predicate: #Predicate { $0.isFinished }))
+        var calendar = Calendar(identifier: .iso8601)
+        calendar.timeZone = TimeZone(identifier: ledger.zone) ?? .gmt
+        let measurements = Dictionary(grouping: weights.filter { $0.weight.isFinite && $0.weight > 0 }) {
+            calendar.startOfDay(for: $0.date)
+        }
+        var completedDays = [UUID:Date]()
+        for session in sessions {
+            let end = session.completedAt ?? session.date.addingTimeInterval(max(0,session.duration))
+            if let day = session.sourcePlanDayId, session.sourcePlanId != nil {
+                completedDays[day] = min(completedDays[day] ?? end,end)
+            }
+            var work = [AwardWorkout.Work]()
+            var seen = Set<UUID>()
+            for item in session.sessionExercises where !item.isSkipped {
+                guard let exercise = item.exercise else { continue }
+                for entry in item.sets where entry.isLogged && entry.setType != .warmup && seen.insert(entry.id).inserted {
+                    work.append(.init(exercise: exercise.id, name: exercise.name.lowercased(),
+                                      muscle: exercise.primaryMuscle.lowercased(), equipment: exercise.equipment.lowercased(),
+                                      cardio: exercise.isCardio, kg: entry.weight, reps: Double(entry.reps),
+                                      seconds: Double(entry.durationSeconds)))
+                }
+            }
+            // Use only a measured mass on the same local day, at or before workout start.
+            let mass = measurements[calendar.startOfDay(for: session.date)]?
+                .filter { $0.date <= session.date }.max { $0.date < $1.date }?.weight
+            history.workouts.append(.init(id: session.id, start: session.date, end: end, duration: session.duration, sets: work, bodyMassKg: mass))
+        }
+        for goal in try context.fetch(FetchDescriptor<WorkoutGoal>()) where goal.targetValue > 0 {
+            if goal.status == .completed, let date = goal.completedAt { history.goals[goal.id] = date }
+            if goal.goalType == .weeklyFrequency && (1...7).contains(goal.targetValue) {
+                history.weeklyTargets[goal.createdAt] = Int(goal.targetValue.rounded(.up))
+                if let end = goal.completedAt ?? goal.deadline { history.weeklyTargets[end] = 0 }
+            }
+        }
+        for plan in try context.fetch(FetchDescriptor<WorkoutPlan>()) {
+            let days = plan.weeks.flatMap(\.trainingDays)
+            let dates = days.compactMap { day in [day.manuallyCompletedAt,completedDays[day.id]].compactMap { $0 }.min() }
+            if days.count == dates.count, let date = dates.max() { history.programs[plan.id] = date }
+        }
+        return history
+    }
+}
+
+@Observable @MainActor
+final class AwardCenter {
+    private let repository = AwardRepository()
+    var snapshot: AwardSnapshot?
+    var message: String?
+    var pending = [String]()
+    var historical = false
+    var pulse = 0
+    private var weights: [WeightDataPoint] = []
+
+    func syncHealth(_ container: ModelContainer) {
+        let health = HealthKitManager.shared
+        health.refreshAuthorization()
+        health.fetchWeightData(allHistory: true) { [weak self] points in
+            self?.weights = points
+            self?.schedule(container)
+        }
+    }
+
+    private var refreshTask: Task<Void,Never>?
+
+    func schedule(_ container: ModelContainer) {
+        refreshTask?.cancel()
+        refreshTask = Task {
+            do { try await Task.sleep(for: .milliseconds(420)) } catch { return }
+            await refresh(container)
+        }
+    }
+
+    func refresh(_ container: ModelContainer, favorite: String? = nil) async {
+        do {
+            let state = try await repository.update(container,
+                target: UserDefaults.standard.object(forKey: "dashboardTrainingDays") as? Int,
+                firstDay: UserSettings.shared.weekStartDay, favorite: favorite, weights: weights)
+            snapshot = state
+            message = nil
+            if !state.newIDs.isEmpty {
+                pending.append(contentsOf: state.newIDs)
+                historical = state.historical
+                if !historical { pulse += 1 }
+            }
+        } catch {
+            message = String(localized: "Couldn’t update awards. Your workout history is safe.")
+        }
+    }
+}

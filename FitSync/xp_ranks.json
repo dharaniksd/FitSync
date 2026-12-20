@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "xpByTier": {
+    "bronze": 50,
+    "silver": 100,
+    "gold": 250,
+    "platinum": 500,
+    "diamond": 1000
+  },
+  "ranks": [
+    {
+      "level": 1,
+      "name": "Beginner",
+      "minimumXP": 0
+    },
+    {
+      "level": 2,
+      "name": "Rookie",
+      "minimumXP": 250
+    },
+    {
+      "level": 3,
+      "name": "Fitness Enthusiast",
+      "minimumXP": 500
+    },
+    {
+      "level": 4,
+      "name": "Athlete",
+      "minimumXP": 1000
+    },
+    {
+      "level": 5,
+      "name": "Warrior",
+      "minimumXP": 2500
+    },
+    {
+      "level": 6,
+      "name": "Advanced Athlete",
+      "minimumXP": 5000
+    },
+    {
+      "level": 7,
+      "name": "Elite Athlete",
+      "minimumXP": 10000
+    },
+    {
+      "level": 8,
+      "name": "Champion",
+      "minimumXP": 20000
+    },
+    {
+      "level": 9,
+      "name": "Titan",
+      "minimumXP": 50000
+    },
+    {
+      "level": 10,
+      "name": "Fitness Legend",
+      "minimumXP": 100000
+    }
+  ]
+}
