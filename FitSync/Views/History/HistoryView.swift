@@ -264,7 +264,7 @@ private struct HistorySessionCard: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     if setsCount > 0 {
-                        Label("\(setsCount) sets", systemImage: "checkmark.circle")
+                        Label(setsCount == 1 ? LocalizedStringKey("1 set") : "\(setsCount) sets", systemImage: "checkmark.circle")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }

@@ -72,7 +72,7 @@ private struct WeeklyTrainingView: View {
                     Divider()
                     VStack(alignment: .leading, spacing: 8) {
                         Text("This week").font(.subheadline.bold())
-                        Label("\(snapshot.workouts) workouts", systemImage: "calendar")
+                        Label(snapshot.workouts == 1 ? LocalizedStringKey("1 workout") : "\(snapshot.workouts) workouts", systemImage: "calendar")
                         Label("\(snapshot.minutes) min", systemImage: "clock")
                         if let active = snapshot.active {
                             Text(active.start, style: .timer).foregroundStyle(.teal).monospacedDigit()

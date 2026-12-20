@@ -129,7 +129,12 @@ enum SeedData {
     ]
 
     static func insertIfNeeded(into context: ModelContext) throws {
-        // Backfill mode: do not early-return when data exists.
+        // Bump this key when bundled exercises or media need another backfill.
+        let exerciseSeed = "exercises.v1"
+        let needsExercises = try !LibrarySeed.contains(exerciseSeed, in: context)
+        if !needsExercises, try LibrarySeed.contains("templates.v1", in: context) {
+            return
+        }
 
         let exercises: [(name: String, muscle: String, equipment: String, instructions: String, videoId: String, imageURL: String)] = [
             (
@@ -336,8 +341,11 @@ enum SeedData {
         ]
 
         // Build a lookup so we can upsert instead of inserting duplicates.
-        let existingExercises = (try? context.fetch(FetchDescriptor<Exercise>())) ?? []
-        var byName: [String: Exercise] = Dictionary(uniqueKeysWithValues: existingExercises.map { ($0.name.lowercased(), $0) })
+        let existingExercises = try context.fetch(FetchDescriptor<Exercise>())
+        var byName: [String: Exercise] = Dictionary(
+            existingExercises.map { ($0.name.lowercased(), $0) },
+            uniquingKeysWith: { first, second in first.isUserCreated ? second : first }
+        )
 
         for ex in exercises {
             let key = ex.name.lowercased()
@@ -402,6 +410,7 @@ enum SeedData {
             }
         }
 
+        if needsExercises { context.insert(LibrarySeed(exerciseSeed)) }
         guard try !LibrarySeed.contains("templates.v1", in: context) else {
             try context.save()
             return

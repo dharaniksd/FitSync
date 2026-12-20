@@ -78,7 +78,9 @@ struct ActivePlanHomeCard: View {
                 Label("Workout complete", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
                 WorkoutName(session: session).font(.headline)
                 let sets = session.sessionExercises.reduce(0) { $0 + $1.sets.filter(\.isLogged).count }
-                Text("\(WorkoutSession.formattedDuration(session.duration)) · \(sets) sets").foregroundStyle(.secondary)
+                let duration = WorkoutSession.formattedDuration(session.duration)
+                Text(sets == 1 ? LocalizedStringKey("\(duration) · 1 set") : "\(duration) · \(sets) sets")
+                    .foregroundStyle(.secondary)
                 NavigationLink(value: session) {
                     Text("View Summary").frame(maxWidth: .infinity)
                 }

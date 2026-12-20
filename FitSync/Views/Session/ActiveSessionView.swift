@@ -744,8 +744,11 @@ private struct SetEntryRow: View {
                 // Weight
                 HStack(spacing: 4) {
                     TextField("0", value: Binding(
-                        get: { WeightUnit.kg.convert(setEntry.weight, to: settings.weightUnit) },
-                        set: { setEntry.weight = settings.weightUnit.convert($0, to: .kg) }
+                        get: { () -> Double? in
+                            guard setEntry.weight != 0 else { return nil }
+                            return WeightUnit.kg.convert(setEntry.weight, to: settings.weightUnit)
+                        },
+                        set: { setEntry.weight = settings.weightUnit.convert($0 ?? 0, to: .kg) }
                     ), format: .number.precision(.fractionLength(0...2)))
                         .keyboardType(.decimalPad)
                         .multilineTextAlignment(.trailing)
@@ -953,7 +956,7 @@ private struct WorkoutRecap: View {
                     Text(duration).font(.largeTitle.bold().monospacedDigit())
                     Divider().overlay(.white.opacity(0.4))
                     HStack {
-                        Label("\(stats.setCount) sets", systemImage: "checkmark.circle")
+                        Label(stats.setCount == 1 ? LocalizedStringKey("1 set") : "\(stats.setCount) sets", systemImage: "checkmark.circle")
                         Spacer()
                         Label("\(volume) \(unit.rawValue)", systemImage: "dumbbell.fill")
                     }
