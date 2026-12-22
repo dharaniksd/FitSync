@@ -2,9 +2,22 @@ import SwiftUI
 import SwiftData
 
 struct ExerciseDetailView: View {
+    @Query private var library: [Exercise]
     @Bindable var exercise: Exercise
     @Environment(\.modelContext) private var context
     @State private var showingEdit = false
+    @Environment(\.dismiss) private var dismiss
+    @State private var mergeTarget: Exercise?
+    @State private var failed = false
+
+    private var compatible: [Exercise] {
+        guard exercise.isUserCreated, exercise.redirectID == nil else { return [] }
+        return library.filter {
+            !$0.isUserCreated && $0.redirectID == nil && $0.exerciseType == exercise.exerciseType &&
+            ExerciseRegistry.key($0.name) == ExerciseRegistry.key(exercise.name) &&
+            ExerciseRegistry.equipmentKey($0.equipment) == ExerciseRegistry.equipmentKey(exercise.equipment)
+        }
+    }
 
     private var imageMedia: [ExerciseMedia] {
         exercise.media
@@ -20,6 +33,39 @@ struct ExerciseDetailView: View {
 
     var body: some View {
         List {
+            if let metadata = BundledLibrary.movements[exercise.id] {
+                Section("Movement") {
+                    Text("\(metadata.family.capitalized) · \(metadata.impact) impact · Level \(metadata.level) of 3")
+                    if !metadata.secondary.isEmpty {
+                        Text("Also works \(metadata.secondary.joined(separator: ", "))")
+                    }
+                    Text("Pending fitness-professional review")
+                }
+            }
+            let related = library.filter { $0.id != exercise.id && $0.redirectID == nil && $0.familyID == exercise.familyID }
+            if !related.isEmpty {
+                DisclosureGroup("Related movements") {
+                    ForEach(related.sorted { $0.name < $1.name }) { move in
+                        NavigationLink { ExerciseDetailView(exercise: move) } label: {
+                            VStack(alignment: .leading) {
+                                Text(move.name)
+                                Text(move.equipment).font(.footnote)
+                            }
+                        }
+                    }
+                }
+            }
+            Section {
+                VStack(alignment: .leading, spacing: Performance.Space.xs) {
+                    Text(exercise.name).font(Performance.TypeStyle.title)
+                        .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+                    Label(exercise.isCardio ? String(localized: "Timed") : exercise.exerciseType.displayName, systemImage: exercise.isCardio ? "timer" : exercise.exerciseType.systemImage)
+                        .font(.headline).foregroundStyle(Performance.Ink.accentText)
+                }
+            }
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
+
             // MARK: Hero — images or animated illustration
             Section {
                 let demonstrations = exercise.demonstrationURLs
@@ -27,6 +73,7 @@ struct ExerciseDetailView: View {
                     TabView {
                         ForEach(demonstrations, id: \.self) { url in
                             GIFImageView(url: url, canvasColor: .white, contentMode: .scaleAspectFit)
+                                .accessibilityLabel("Demonstration of \(exercise.name)")
                         }
                         ForEach(imageMedia) { media in
                             ExerciseDetailImageView(media: media)
@@ -34,11 +81,11 @@ struct ExerciseDetailView: View {
                     }
                     .tabViewStyle(.page)
                     .indexViewStyle(.page(backgroundDisplayMode: .always))
-                    .frame(height: 240)
+                    .frame(height: 300)
                     .background(.white)
                     .environment(\.colorScheme, .light)
                 } else {
-                    ExerciseAnimationDetailView(exercise: exercise, height: 240)
+                    ExerciseAnimationDetailView(exercise: exercise, height: 300)
                         .listRowInsets(EdgeInsets())
                 }
             }
@@ -47,28 +94,20 @@ struct ExerciseDetailView: View {
             Section("Training history") { ExerciseHistoryCard(exercise: exercise) }
 
             // MARK: Info
-            Section("Details") {
-                LabeledContent("Type") {
-                    HStack(spacing: 6) {
-                        Image(systemName: exercise.exerciseType.systemImage)
-                            .accessibilityHidden(true)
-                        Text(exercise.exerciseType.displayName)
+            if !exercise.primaryMuscle.isEmpty || !exercise.equipment.isEmpty || exercise.isCardio {
+                Section("Details") {
+                    if !exercise.primaryMuscle.isEmpty {
+                        LabeledContent("Muscle Group", value: exercise.primaryMuscle)
                     }
-                    .font(.subheadline.bold())
-                    .foregroundStyle(exercise.isCardio ? .pink : .blue)
-                }
-                .fixedSize(horizontal: false, vertical: true)
-                if !exercise.primaryMuscle.isEmpty {
-                    LabeledContent("Muscle Group", value: exercise.primaryMuscle)
-                }
-                if !exercise.equipment.isEmpty {
-                    LabeledContent("Equipment", value: exercise.equipment)
-                }
-                if exercise.isCardio {
-                    LabeledContent("Tracked As") {
-                        Text("Duration + Level")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                    if !exercise.equipment.isEmpty {
+                        LabeledContent("Equipment", value: exercise.equipment)
+                    }
+                    if exercise.isCardio {
+                        LabeledContent("Tracked As") {
+                            Text("Duration + Level")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
                     }
                 }
             }
@@ -80,6 +119,10 @@ struct ExerciseDetailView: View {
                         .font(.body)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+            }
+
+            if compatible.count == 1, let target = compatible.first {
+                Button("Merge history into \(target.name)") { mergeTarget = target }
             }
 
             // MARK: Muscle Map
@@ -98,14 +141,24 @@ struct ExerciseDetailView: View {
                 }
             }
         }
-        .listStyle(.insetGrouped)
-        .navigationTitle(exercise.name)
-        .navigationBarTitleDisplayMode(.large)
+        .performanceList()
+        .navigationTitle("Exercise")
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button("Edit") { showingEdit = true }
             }
         }
+        .confirmationDialog("Confirm both entries use the same technique, equipment and tracking. The custom entry will be hidden and its history linked to the existing exercise.", isPresented: Binding(get: { mergeTarget != nil }, set: { if !$0 { mergeTarget = nil } }), titleVisibility: .visible, presenting: mergeTarget) { target in
+            Button("Merge compatible records", role: .destructive) {
+                do {
+                    try SeedData.mergePersonal(exercise, into: target, context: context)
+                    dismiss()
+                } catch { failed = true }
+            }
+            Button("Keep Separate", role: .cancel) {}
+        }
+        .alert("Couldn’t merge exercises", isPresented: $failed) { Button("OK") {} }
         .sheet(isPresented: $showingEdit) {
             AddEditExerciseView(exercise: exercise)
         }
@@ -128,7 +181,7 @@ private struct ExerciseDetailImageView: View {
                     CachedAsyncImage(url: url) { phase in
                         switch phase {
                         case .success(let img):
-                            img.resizable().scaledToFill()
+                            img.resizable().scaledToFit()
                         case .failure:
                             brokenImageView
                         default:
@@ -143,7 +196,7 @@ private struct ExerciseDetailImageView: View {
             }
         case .localImage:
             if let img = MediaHelper.loadImage(named: media.value) {
-                Image(uiImage: img).resizable().scaledToFill().clipped()
+                Image(uiImage: img).resizable().scaledToFit().clipped()
             } else {
                 brokenImageView
             }
@@ -188,15 +241,16 @@ struct ExerciseHistoryCard: View {
     var body: some View {
         let records = sessions.compactMap { session -> (Date, [SetEntry])? in
             let sets = session.sortedExercises.filter { $0.exercise?.id == exercise.id }
-                .flatMap(\.sortedSets).filter { exercise.isCardio ? $0.durationSeconds > 0 : $0.reps > 0 }
+                .flatMap(\.sortedSets).filter { $0.isLogged && ($0.durationSeconds > 0 || $0.reps > 0) }
             return sets.isEmpty ? nil : (session.date, sets)
         }
         VStack(alignment: .leading, spacing: 9) {
             if let (date, sets) = records.first {
                 Label("Last trained \(date, format: .dateTime.month().day().year())", systemImage: "clock.arrow.circlepath")
                     .font(.subheadline.bold())
-                if exercise.isCardio {
+                if sets.contains(where: { $0.durationSeconds > 0 && $0.reps == 0 }) {
                     ForEach(sets) { set in
+                        if let meters = set.distanceMeters { Text("\(meters) m") }
                         Text("\(Duration.seconds(set.durationSeconds), format: .time(pattern: .minuteSecond)) · Level \(set.cardioLevel)")
                     }
                 } else {

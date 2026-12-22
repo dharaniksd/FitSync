@@ -308,7 +308,7 @@ struct AchievementDefinition {
             detail: "Burned 500 kcal in a single workout",
             systemImage: "flame.fill", category: .milestone, threshold: 500,
             checkUnlocked: { sessions in
-                sessions.filter(\.isFinished).contains { $0.estimatedCaloriesBurned >= 500 }
+                sessions.filter(\.isFinished).contains { $0.activeKcal >= 500 }
             }
         ),
         AchievementDefinition(
@@ -316,7 +316,7 @@ struct AchievementDefinition {
             detail: "Burned 5,000 kcal across all workouts",
             systemImage: "flame.circle.fill", category: .volume, threshold: 5000,
             checkUnlocked: { sessions in
-                sessions.filter(\.isFinished).reduce(0) { $0 + $1.estimatedCaloriesBurned } >= 5000
+                sessions.filter(\.isFinished).reduce(0) { $0 + $1.activeKcal } >= 5000
             }
         ),
     ]

@@ -7,6 +7,7 @@ struct ExportedSetEntry: Codable {
     var isLogged: Bool?
     var setTypeRaw: String?
     var rpe: Double?
+    var distanceMeters: Int?
     var durationSeconds: Int?
     var cardioLevel: Int?
     let setNumber: Int
@@ -20,6 +21,7 @@ struct ExportedSessionExercise: Codable {
     var isSkipped: Bool?
     var supersetGroupID: String?
     var exerciseNotes: String?
+    var exerciseID: UUID?
     var isCardio: Bool?
     let exerciseName: String
     let primaryMuscle: String
@@ -31,6 +33,12 @@ struct ExportedSessionExercise: Codable {
 struct ExportedWorkoutSession: Codable {
     var id: UUID?
     var completedAt: Date?
+    var healthWorkoutID: UUID?
+    var healthSource: String?
+    var healthCategory: String?
+    var measuredKcal: Double?
+    var measuredMeters: Double?
+    var averageBPM: Double?
     var estimatedCaloriesBurned: Double?
     var sourcePlanId: UUID?
     var sourcePlanDayId: UUID?
@@ -97,24 +105,24 @@ final class WorkoutDataExporter {
         let dateFormatter = DateFormatter()
         dateFormatter.dateFormat = "yyyy-MM-dd HH:mm"
 
-        var csv = "Date,Workout,Exercise,Muscle,Equipment,Set,Weight,Reps,Notes,Duration (min)\n"
+        var csv = "Date,Workout,Exercise,Muscle,Equipment,Set,Weight,Reps,Notes,Duration (min),Set seconds,Set metres\n"
 
         for session in sessions {
             let exercises = session.sortedExercises
             let durationMin = Int(session.duration / 60)
 
             if exercises.isEmpty {
-                csv += "\(dateFormatter.string(from: session.date)),\(esc(session.notes)),,,,,,,,\(durationMin)\n"
+                csv += "\(dateFormatter.string(from: session.date)),\(esc(session.notes)),,,,,,,,\(durationMin),,\n"
                 continue
             }
 
             for exercise in exercises {
                 let sets = exercise.sortedSets
                 if sets.isEmpty {
-                    csv += "\(dateFormatter.string(from: session.date)),\(esc(session.notes)),\(esc(exercise.exercise?.name ?? "")),\(esc(exercise.exercise?.primaryMuscle ?? "")),\(esc(exercise.exercise?.equipment ?? "")),,,,, \(durationMin)\n"
+                    csv += "\(dateFormatter.string(from: session.date)),\(esc(session.notes)),\(esc(exercise.exercise?.name ?? "")),\(esc(exercise.exercise?.primaryMuscle ?? "")),\(esc(exercise.exercise?.equipment ?? "")),,,,, \(durationMin),,\n"
                 } else {
                     for set in sets {
-                        csv += "\(dateFormatter.string(from: session.date)),\(esc(session.notes)),\(esc(exercise.exercise?.name ?? "")),\(esc(exercise.exercise?.primaryMuscle ?? "")),\(esc(exercise.exercise?.equipment ?? "")),\(set.setNumber),\(set.weight),\(set.reps),\(esc(set.notes)),\(durationMin)\n"
+                        csv += "\(dateFormatter.string(from: session.date)),\(esc(session.notes)),\(esc(exercise.exercise?.name ?? "")),\(esc(exercise.exercise?.primaryMuscle ?? "")),\(esc(exercise.exercise?.equipment ?? "")),\(set.setNumber),\(set.weight),\(set.reps),\(esc(set.notes)),\(durationMin),\(set.durationSeconds),\(set.distanceMeters.map(String.init) ?? "")\n"
                     }
                 }
             }
@@ -140,6 +148,7 @@ final class WorkoutDataExporter {
                         isLogged: s.isLogged,
                         setTypeRaw: s.setTypeRaw,
                         rpe: s.rpe,
+                        distanceMeters: s.distanceMeters,
                         durationSeconds: s.durationSeconds,
                         cardioLevel: s.cardioLevel,
                         setNumber: s.setNumber,
@@ -153,6 +162,7 @@ final class WorkoutDataExporter {
                     isSkipped: se.isSkipped,
                     supersetGroupID: se.supersetGroupID,
                     exerciseNotes: se.exerciseNotes,
+                    exerciseID: se.exercise?.id,
                     isCardio: se.exercise?.isCardio,
                     exerciseName: se.exercise?.name ?? "Unknown",
                     primaryMuscle: se.exercise?.primaryMuscle ?? "",
@@ -165,6 +175,12 @@ final class WorkoutDataExporter {
             return ExportedWorkoutSession(
                 id: session.id,
                 completedAt: session.completedAt,
+                healthWorkoutID: session.healthWorkoutID,
+                healthSource: session.healthSource,
+                healthCategory: session.healthCategory,
+                measuredKcal: session.measuredKcal,
+                measuredMeters: session.measuredMeters,
+                averageBPM: session.averageBPM,
                 estimatedCaloriesBurned: session.estimatedCaloriesBurned,
                 sourcePlanId: session.sourcePlanId,
                 sourcePlanDayId: session.sourcePlanDayId,
@@ -225,10 +241,10 @@ extension WorkoutDataExporter {
         context.autosaveEnabled = false
         let existing = try context.fetch(FetchDescriptor<WorkoutSession>())
         var ids = Set(existing.map(\.id))
+        var healthIDs = Set(existing.compactMap(\.healthWorkoutID))
         var dates = Set(existing.map { floor($0.date.timeIntervalSince1970) })
-        var exercises = Dictionary(try context.fetch(FetchDescriptor<Exercise>()).map {
-            ($0.name.lowercased(), $0)
-        }, uniquingKeysWith: { first, _ in first })
+        var library = try context.fetch(FetchDescriptor<Exercise>())
+        var registry = FitExchange.Catalog(library)
         var count = 0
         guard backup.totalWorkouts == backup.workouts.count else { throw CocoaError(.fileReadCorruptFile) }
         let links = try restorePlanDays(backup.planDays ?? [], context: context, sessions: existing)
@@ -240,6 +256,7 @@ extension WorkoutDataExporter {
             } else if dates.contains(timestamp) {
                 continue
             }
+            if let healthID = workout.healthWorkoutID, !healthIDs.insert(healthID).inserted { continue }
             dates.insert(timestamp)
             guard (0...31_536_000).contains(workout.durationSeconds) else { throw CocoaError(.fileReadCorruptFile) }
             let session = WorkoutSession(
@@ -247,22 +264,34 @@ extension WorkoutDataExporter {
                 duration: workout.durationSeconds, isFinished: true,
                 completedAt: workout.completedAt ?? workout.date.addingTimeInterval(workout.durationSeconds)
             )
+            guard [workout.measuredMeters, workout.measuredKcal, workout.averageBPM].compactMap({ $0 })
+                .allSatisfy({ $0.isFinite && (0...100_000_000).contains($0) }) else { throw CocoaError(.fileReadCorruptFile) }
+            session.savedWorkoutName = workout.name
+            session.healthWorkoutID = workout.healthWorkoutID
+            session.healthSource = workout.healthSource
+            session.healthCategory = workout.healthCategory
+            session.measuredKcal = workout.measuredKcal
+            session.measuredMeters = workout.measuredMeters
+            session.averageBPM = workout.averageBPM
             session.estimatedCaloriesBurned = workout.estimatedCaloriesBurned ?? 0
             let link = workout.sourcePlanDayId.flatMap { links[$0] }
             session.sourcePlanId = link?.plan ?? workout.sourcePlanId
             session.sourcePlanDayId = link?.day ?? workout.sourcePlanDayId
             context.insert(session)
             for item in workout.exercises {
-                let key = item.exerciseName.lowercased()
+                let ref = FitExchange.Reference(id: item.exerciseID, name: item.exerciseName, equipment: item.equipment,
+                                                type: item.isCardio.map { $0 ? .cardio : .strength })
                 let exercise: Exercise
-                if let match = exercises[key] {
+                if case let .existing(id) = registry.match(ref), let match = library.first(where: { $0.id == id }) {
                     exercise = match
                 } else {
-                    exercise = Exercise(name: item.exerciseName, primaryMuscle: item.primaryMuscle,
+                    guard registry.candidates(ref).isEmpty else { throw ExchangeError("Review conflicting exercise \(item.exerciseName) before restoring.") }
+                    exercise = Exercise(id: item.exerciseID ?? UUID(), name: item.exerciseName, primaryMuscle: item.primaryMuscle,
                                         equipment: item.equipment, isUserCreated: true,
                                         exerciseType: item.isCardio == true ? .cardio : .strength)
                     context.insert(exercise)
-                    exercises[key] = exercise
+                    library.append(exercise)
+                    registry = FitExchange.Catalog(library)
                 }
                 let movement = SessionExercise(order: item.order, exerciseNotes: item.exerciseNotes ?? "")
                 movement.isSkipped = item.isSkipped ?? false
@@ -278,6 +307,8 @@ extension WorkoutDataExporter {
                     let entry = SetEntry(setNumber: set.setNumber, reps: set.reps, weight: set.weight,
                                          notes: set.notes, completedAt: set.completedAt, rpe: set.rpe ?? 0,
                                          durationSeconds: set.durationSeconds ?? 0, cardioLevel: set.cardioLevel ?? 5)
+                    guard (0...1000000).contains(set.distanceMeters ?? 0) else { throw CocoaError(.fileReadCorruptFile) }
+                    entry.distanceMeters = set.distanceMeters
                     entry.isLogged = set.isLogged ?? true
                     entry.setTypeRaw = set.setTypeRaw ?? "working"
                     context.insert(entry)

@@ -7,11 +7,19 @@ struct ExercisePreviewSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                ExerciseHistoryCard(exercise: exercise).padding()
-                ExerciseGuide(exercise: exercise)
-                    .padding(.vertical)
+                VStack(alignment: .leading, spacing: Performance.Space.md) {
+                    Text(exercise.name).font(Performance.TypeStyle.section)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+                        .padding(.horizontal, Performance.Space.md)
+                    ExerciseGuide(exercise: exercise)
+                    ExerciseHistoryCard(exercise: exercise)
+                        .performanceCard().padding(.horizontal, Performance.Space.md)
+                }
+                .padding(.vertical, Performance.Space.md)
             }
-            .navigationTitle(exercise.name)
+            .background(Performance.Ink.background)
+            .navigationTitle("Exercise guide")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {

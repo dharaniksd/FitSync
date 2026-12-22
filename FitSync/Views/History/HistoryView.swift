@@ -15,11 +15,12 @@ struct HistoryView: View {
     }
 
     private var finishedSessions: [WorkoutSession] {
-        sessions.filter { $0.isFinished }
+        sessions.filter { $0.isFinished && $0.date <= .now }
     }
 
     private var filteredSessions: [WorkoutSession] {
-        let cal = Calendar.current
+        var cal = Calendar.current
+        cal.firstWeekday = UserSettings.shared.weekStartDay
         let now = Date()
         let periodFiltered: [WorkoutSession]
         switch filterPeriod {
@@ -30,7 +31,8 @@ struct HistoryView: View {
         }
         guard !searchText.isEmpty else { return periodFiltered }
         return periodFiltered.filter {
-            $0.displayName(planDays: planDays).localizedCaseInsensitiveContains(searchText)
+            $0.displayName(planDays: planDays).localizedStandardContains(searchText) ||
+            $0.sessionExercises.contains { $0.exercise?.name.localizedStandardContains(searchText) == true }
         }
     }
 
@@ -57,14 +59,14 @@ struct HistoryView: View {
     }
 
     // Summary stats
-    private var totalWorkouts: Int  { finishedSessions.count }
-    private var totalSets: Int      { finishedSessions.reduce(0) { $0 + $1.sessionExercises.reduce(0) { $0 + $1.sets.count } } }
+    private var totalWorkouts: Int  { filteredSessions.count }
+    private var totalSets: Int      { filteredSessions.reduce(0) { $0 + $1.sessionExercises.reduce(0) { $0 + $1.sets.count } } }
 
     var body: some View {
         ScrollView {
             VStack(spacing: 20) {
-                summaryHeader
                 periodFilterBar
+                summaryHeader
                 if groupedSessions.isEmpty {
                     emptyState
                 } else {
@@ -74,10 +76,10 @@ struct HistoryView: View {
             .padding(.horizontal, 16)
             .padding(.bottom, 28)
         }
-        .background(Color(.systemGroupedBackground))
+        .background(Performance.Ink.background)
         .navigationTitle("History")
         .navigationBarTitleDisplayMode(.inline)
-        .searchable(text: $searchText, prompt: "Search workouts")
+        .searchable(text: $searchText, prompt: "Search workouts or exercises")
         .navigationDestination(for: WorkoutSession.self) { session in
             SessionDetailView(session: session)
         }
@@ -86,15 +88,18 @@ struct HistoryView: View {
     // MARK: Summary Header
 
     private var summaryHeader: some View {
-        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-            HistoryStatCard(value: "\(totalWorkouts)",    label: "Workouts", icon: "checkmark.circle.fill", color: .blue)
-            HistoryStatCard(value: "\(totalSets)",        label: "Total Sets", icon: "flame.fill",         color: .orange)
-            HistoryStatCard(value: durationDisplay,      label: "Total Time", icon: "clock.fill",          color: .green)
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 135))], spacing: Performance.Space.sm) {
+            PerformanceStatistic(title: "Workouts", value: Text(totalWorkouts, format: .number), symbol: "dumbbell")
+            PerformanceStatistic(title: "Sets", value: Text(totalSets, format: .number), symbol: "repeat")
+            PerformanceStatistic(title: "Duration", value: Text(durationDisplay), symbol: "clock")
+            let unit = UserSettings.shared.weightUnit
+            let total = WeightUnit.kg.convert(filteredSessions.reduce(0) { $0 + $1.totalVolume() }, to: unit)
+            PerformanceStatistic(title: "Volume (\(unit.rawValue))", value: Text(total, format: .number.precision(.fractionLength(0...1))), symbol: "scalemass")
         }
     }
 
     private var durationDisplay: String {
-        WorkoutSession.formattedDuration(finishedSessions.reduce(0) { $0 + $1.duration })
+        WorkoutSession.formattedDuration(filteredSessions.reduce(0) { $0 + $1.duration })
     }
 
     // MARK: Period Filter Bar
@@ -103,20 +108,9 @@ struct HistoryView: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 ForEach(HistoryPeriod.allCases, id: \.self) { period in
-                    Button {
-                        withAnimation { filterPeriod = period }
-                    } label: {
-                        Text(period.rawValue)
-                            .font(.subheadline.bold())
-                            .foregroundStyle(filterPeriod == period ? .white : .primary)
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 7)
-                            .background(
-                                filterPeriod == period ? Color.accentColor : Color(.secondarySystemGroupedBackground),
-                                in: Capsule()
-                            )
-                    }
-                    .buttonStyle(.plain)
+                    Toggle(LocalizedStringKey(period.rawValue), isOn: Binding(
+                        get: { filterPeriod == period }, set: { _ in filterPeriod = period }
+                    )).toggleStyle(PerformanceSelectionStyle(kind: .chip))
                 }
             }
         }
@@ -131,7 +125,7 @@ struct HistoryView: View {
                 .foregroundStyle(.tertiary)
             Text("No Workouts Found")
                 .font(.title3.bold())
-            Text("Complete a workout to see it here.")
+            Text(finishedSessions.isEmpty ? "Complete a workout to see it here." : "Clear your search or select a wider period.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
         }
@@ -142,10 +136,11 @@ struct HistoryView: View {
     // MARK: Session Groups
 
     private var sessionGroups: some View {
-        VStack(spacing: 20) {
+        LazyVStack(spacing: 20) {
             ForEach(groupedSessions, id: \.key) { group in
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
+                        Image(systemName: "circle.fill").font(.caption2).foregroundStyle(Performance.Ink.analytics).accessibilityHidden(true)
                         Text(group.key)
                             .font(.subheadline.bold())
                             .foregroundStyle(.secondary)
@@ -169,43 +164,11 @@ struct HistoryView: View {
                             }
                         }
                     }
-                    .background(Color(.secondarySystemGroupedBackground),
+                    .background(Performance.Ink.surface,
                                 in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 }
             }
         }
-    }
-}
-
-// MARK: - History Stat Card
-
-private struct HistoryStatCard: View {
-    let value: String
-    let label: String
-    let icon: String
-    let color: Color
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Image(systemName: icon)
-                .font(.subheadline)
-                .foregroundStyle(.white)
-                .frame(width: 30, height: 30)
-                .background(color, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-            VStack(alignment: .leading, spacing: 1) {
-                Text(value)
-                    .font(.title3.bold())
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                Text(label)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.secondarySystemGroupedBackground),
-                    in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 }
 
@@ -235,17 +198,17 @@ private struct HistorySessionCard: View {
             // Colored dot
             ZStack {
                 Circle()
-                    .fill(Color.accentColor.opacity(0.12))
+                    .fill(Performance.Ink.analytics.opacity(0.12))
                     .frame(width: 40, height: 40)
                 Image(systemName: "figure.strengthtraining.traditional")
                     .font(.subheadline)
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(Performance.Ink.analytics)
             }
 
             VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 6) {
+                VStack(alignment: .leading, spacing: 6) {
                     Text(title)
-                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
                         .font(.subheadline.bold())
                     if session.isEditable {
                         Text("Editable")
@@ -256,7 +219,7 @@ private struct HistorySessionCard: View {
                             .background(Color.blue.opacity(0.1), in: Capsule())
                     }
                 }
-                HStack(spacing: 10) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 85), alignment: .leading)]) {
                     Label(Self.timeFormatter.string(from: session.date), systemImage: "clock")
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -281,7 +244,7 @@ private struct HistorySessionCard: View {
                 .font(.caption.bold())
                 .foregroundStyle(.tertiary)
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, Performance.Space.md)
         .padding(.vertical, 12)
         .contentShape(Rectangle())
     }

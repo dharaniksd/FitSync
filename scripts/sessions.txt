@@ -1,0 +1,155 @@
+# code|name|focus|movement shortcuts, optionally with a duration in seconds
+a1|First Steps|Fitness|touch heel knee breath
+a2|Upright Foundations|Fitness|circle squat cross reach
+a3|Everyday Strength|Fitness|squat kneeup bridge deadbug
+a4|Steady Start|Fitness|heel reverse bird kneeplank
+a5|Chair Foundations|Supported|sm sit heelraise shift
+a6|Stand with Support|Supported|shift chair abd heelraise
+a7|Easy Rhythm|Endurance|touch:90 heel:90 jack:60 knee:60
+a8|Gentle Cardio Mix|Endurance|heel:120 punch:90 touch:120 breath
+a9|Wall Basics|Fitness|wall slide calf ankle
+a10|Posture and Legs|Fitness|angel squat wall hip
+b1|Machine Essentials|Strength|legpress mpress mrow curlleg
+b2|Machine Balance|Strength|hack highrow mshoulder hipmachine
+b3|Lower Machine Basics|Strength|legpress legext curlleg calfpress
+b4|Upper Machine Basics|Strength|mpress mrow mshoulder mcurl
+b5|Learn the Dumbbells|Strength|goblet floor dbrow rdl
+b6|Hinge and Press|Strength|dbdead press curl dbsquat
+b7|Cable Technique|Strength|pulldown cablerow tri cablecurl
+b8|Machines and Cables|Strength|legpress mpress cablerow legext tri
+b9|Kettlebell Introduction|Strength|kbdead kbgob kbrow
+b10|Kettlebell Control|Strength|kbgob kbrow kbdead bridge
+c1|Barbell Fundamentals|Strength|backsquat bench bbrow
+c2|Barbell Hinge and Press|Strength|deadlift ohp barcurl
+c3|Upper Strength|Strength|bench cablerow press pulldown
+c4|Lower Strength|Strength|backsquat brdl curlleg calfpress
+c5|Upper Volume|Muscle|dbbench chestrow lateral hammer tri
+c6|Lower Volume|Muscle|hack hipmachine legext curlleg abductor
+c7|Free Weight Push|Muscle|bench incline press lateral
+c8|Free Weight Pull|Muscle|pull bbrow rear hammer
+c9|Free Weight Legs|Muscle|front brdl split calfpress
+c10|Barbell and Cable|Strength|deadlift pulldown cablepress pallof
+c11|Unilateral Strength|Strength|stepdb onerow lunge suitcase
+c12|Bilateral Strength|Strength|dbsquat dbbench dbrow hold
+d1|Squat Priority|Advanced|backsquat front brdl
+d2|Bench Priority|Advanced|bench close bbrow
+d3|Deadlift Priority|Advanced|deadlift rack front
+d4|Overhead Priority|Advanced|ohp pushpress pull barcurl
+d5|Competition Patterns|Advanced|backsquat bench deadlift
+d6|Secondary Barbell Day|Advanced|front close brdl bbrow
+d7|Clean Technique|Power|clean front pogo
+d8|Snatch Technique|Power|snatch ohp broad
+d9|Heavy Pull and Carry|Advanced|trap weighted suitcase
+d10|Front Rack Strength|Advanced|front ohp chin
+e1|Living Room Legs|Fitness|squat reverse bridge clam
+e2|Living Room Upper|Fitness|kneeup bird backext deadbug
+e3|Quiet Full Body|Fitness|split kneeup donkey heelSlide
+e4|No Jump Conditioning|Fitness|touch squat cross jack
+e5|Standing Strength|Fitness|squat side cross circle
+e6|Standing Cardio|Endurance|knee:90 punch:90 heel:90 shuffle:90
+e7|Floor Stability|Core|bird heelSlide deadbug kneeplank
+e8|Floor Strength|Fitness|bridge kneeup hydrant backext
+e9|Home Push and Legs|Strength|push reverse pike singlebridge
+e10|Home Posterior Chain|Strength|walkout bird backext marchbridge
+f1|Dumbbell Upper|Strength|floor dbrow press curl
+f2|Dumbbell Lower|Strength|goblet rdl dblunge hold
+f3|Dumbbell Push|Muscle|dbbench squeeze press lateral
+f4|Dumbbell Pull|Muscle|chestrow dbrow hammer wrist
+f5|Dumbbell Legs|Muscle|dbsquat kickstand dbsplit bridge
+f6|Dumbbell Total Body|Strength|goblet dbrow floor suitcase
+f7|Dumbbell Balance|Strength|singledead dblunge press hold
+f8|Dumbbell Arms|Muscle|curl hammer zottman reversewrist
+f9|Dumbbell Shoulder Control|Strength|scaption rotation lateral rear
+f10|Weighted Lower and Core|Strength|rdl goblet suitcase deadbug
+g1|Band Basics|Strength|bsquat bpress brow bcurl
+g2|Band Hinge and Reach|Strength|bgood bshoulder bside bapart
+g3|Band Upper|Strength|bpress bpull braise bcurl btri
+g4|Band Lower|Strength|bsquat bside bbridge bkick
+g5|Band Posture|Strength|bapart bext brow bpallof
+g6|Band Glutes and Core|Strength|bside bgood bbridge bpallof
+g7|Unanchored Band Strength|Strength|bsquat bpress bapart bgood
+g8|Travel Band Accessories|Strength|bside braise bcurl bext
+h1|First Walk|Endurance|walk:600
+h2|Steady Walk|Endurance|walk:900
+h3|Brisk Finish|Endurance|walk:600 brisk:300
+h4|Brisk Base|Endurance|brisk:1200
+h5|Easy Jog Introduction|Run|walk:600 jog:120
+h6|Jog and Recover|Run|jog:240 walk:720
+h7|Running Base|Run|jog:600 run:600
+h8|Long Easy Run|Run|run:1800
+h9|Bike Introduction|Endurance|bike:720
+h10|Bike Endurance|Endurance|bike:1500
+h11|Rowing Technique|Endurance|erg:480
+h12|Rowing Base|Endurance|erg:1200
+h13|Indoor Walking|Endurance|tread:900
+h14|Incline Builder|Endurance|tread:600 hillwalk:300
+h15|Recumbent Base|Endurance|recumbent:900
+h16|Elliptical Base|Endurance|elliptical:1200
+h17|Run Walk Practice|Run|runwalk:900
+h18|Treadmill Distance Base|Run|tread:300 treadrun:1200
+i1|Wake Up Mobility|Mobility|roll circle hip twist breath
+i2|Morning Floor Flow|Mobility|cat child open figure
+i3|Desk Break|Mobility|roll chest crossstretch tricepstretch
+i4|Standing Reset|Mobility|twist hip hamstand hipstand
+i5|Hip Mobility|Mobility|hipswitch butterfly rock kneel
+i6|Posterior Flexibility|Mobility|ham figure child thread
+i7|Thoracic Mobility|Mobility|cat thoracic thread open
+i8|Wall Mobility|Mobility|slide angel ankle calf
+i9|Flow Practice|Mobility|sun warrior dog greatest
+i10|Lower Body Flow|Mobility|deep pigeon hipswitch butterfly
+i11|Roll and Release|Mobility|foam:120 quadroll upperroll
+i12|Upper Body Recovery|Mobility|upperroll chest crossstretch roll
+j1|Chair Cardio|Seated|sm:90 spunch:90 scircle:60
+j2|Chair Mobility|Seated|sankle sturn sreach sside
+j3|Seated Leg Strength|Seated|sext sheel stoe sm
+j4|Seated Coordination|Seated|spunch sturn sm scircle sbreath
+j5|Seated Core|Seated|stilt sturn sside sm
+j6|Seated Upper Body|Seated|scircle sreach spunch sbreath
+j7|Supported Balance|Supported|shift tandem balance heelraise
+j8|Supported Hip Control|Supported|shift abd hipback balance
+j9|Everyday Independence|Supported|sit sext heelraise tandem
+j10|Supported Leg Circuit|Supported|chair hipback abd sheel
+k1|Quick Legs|Express|squat split heel
+k2|Quick Core|Express|deadbug bird heelSlide
+k3|Quick Upright Cardio|Express|touch:60 jack:60 punch:60
+k4|Quick Floor Strength|Express|kneeup bridge backext
+k5|Hotel Strength|Express|squat kneeup bird
+k6|Hotel Mobility|Express|twist hipstand chest hamstand
+k7|Work Break Strength|Express|wall squat slide
+k8|Work Break Balance|Express|clock tandemwalk breath
+l1|Fast Footwork|Sport|feet:15 shufflefast:20 pogo
+l2|Change of Direction|Sport|weave:20 cone:15 bound
+l3|Jump Mechanics|Power|pogo broad squat
+l4|Reactive Power|Power|react tuck singlebox
+l5|Throwing Power|Power|pass slam rotate
+l6|Upper Conditioning|Sport|waves:20 punch:45 push
+l7|Field Conditioning|Sport|jog:300 shufflefast:20 feet:20
+l8|Hill Endurance|Sport|jog:300 hill:180 walk:300
+l9|Athletic Core|Core|hover tap sideplank hollow
+l10|Athletic Legs|Strength|lateral dbsplit singledead stepdb
+m1|Core Control|Core|heelSlide deadbug toe bird
+m2|Core Endurance|Core|highplank sideplank hover hollow
+m3|Oblique Control|Core|cross heels sideplank tap
+m4|Trunk Stability|Core|bird deadbug marchbridge kneeplank
+m5|Cable Core|Core|pallof chop lift
+m6|Ball Stability|Core|ballcurl rollout ballcrunch
+m7|Abdominal Strength|Core|reversecrunch deadbug hollow highplank
+m8|Glute Stability|Core|clam sidehip hydrant bridge
+n1|Squat Preparation|Warm-up|hip ankle squat
+n2|Push Preparation|Warm-up|roll circle wall
+n3|Walking Preparation|Warm-up|heel touch knee
+n4|Hinge Preparation|Warm-up|hip bridge bird
+n5|Run Preparation|Warm-up|walk:180 knee jack
+n6|Chest Cooldown|Cooldown|chest tricepstretch breath
+n7|Leg Cooldown|Cooldown|ham figure butterfly
+n8|Standing Cooldown|Cooldown|hamstand hipstand breath
+n9|Back Cooldown|Cooldown|child open cat
+n10|Chair Cooldown|Seated|sankle sreach sbreath
+o1|Suspension Basics|Strength|tsquat trow squat
+o2|Suspension Total Body|Strength|tsquat tpress trow reverse
+o3|Kettlebell Conditioning|Strength|kbdead kbrow kbpress carry
+o4|Kettlebell Mobility and Legs|Strength|halo kbgob kbdead
+o5|Cable Push|Muscle|cablepress lowfly tri cableover
+o6|Cable Pull|Muscle|pulldown cablerow straight cablecurl
+o7|Posterior Strength|Strength|brdl hipmachine curlleg backext
+o8|Knee Dominant Strength|Strength|front legpress legext calfpress

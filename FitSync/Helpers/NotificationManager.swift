@@ -158,8 +158,7 @@ final class NotificationManager {
 
     var reminderHour: Int {
         get {
-            let v = UserDefaults.standard.integer(forKey: Self.reminderHourKey)
-            return v > 0 ? v : 7
+            UserDefaults.standard.object(forKey: Self.reminderHourKey) as? Int ?? 7
         }
         set { UserDefaults.standard.set(newValue, forKey: Self.reminderHourKey) }
     }

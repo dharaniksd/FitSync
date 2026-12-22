@@ -45,10 +45,14 @@ final class SetEntry {
     var weight: Double        // kg (strength)
     var notes: String
     var completedAt: Date
+    // Nil marks a legacy draft whose user intent is unknown. Preserve it.
+    var fillableFields: Int?
+    var editToken: UUID?
     var isLogged: Bool = false
     @Attribute var setTypeRaw: String = "working"
     @Attribute var rpe: Double = 0
     // Cardio fields
+    var distanceMeters: Int?
     @Attribute var durationSeconds: Int = 0   // duration in seconds
     @Attribute var cardioLevel: Int = 5       // effort level 1–10
 

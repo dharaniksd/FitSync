@@ -93,7 +93,7 @@ actor AwardRepository {
                 for entry in item.sets where entry.isLogged && entry.setType != .warmup && seen.insert(entry.id).inserted {
                     work.append(.init(exercise: exercise.id, name: exercise.name.lowercased(),
                                       muscle: exercise.primaryMuscle.lowercased(), equipment: exercise.equipment.lowercased(),
-                                      cardio: exercise.isCardio, kg: entry.weight, reps: Double(entry.reps),
+                                      cardio: item.usesDuration, kg: entry.weight, reps: Double(entry.reps),
                                       seconds: Double(entry.durationSeconds)))
                 }
             }
@@ -128,12 +128,23 @@ final class AwardCenter {
     var pulse = 0
     private var weights: [WeightDataPoint] = []
 
+    @ObservationIgnored private var healthRefresh: Task<Void, Never>?
+
     func syncHealth(_ container: ModelContainer) {
-        let health = HealthKitManager.shared
-        health.refreshAuthorization()
-        health.fetchWeightData(allHistory: true) { [weak self] points in
-            self?.weights = points
-            self?.schedule(container)
+        // Permission dismissal and scene activation can arrive in either order.
+        // Let SwiftUI finish the transition and run one refresh for the pair.
+        healthRefresh?.cancel()
+        healthRefresh = Task { [weak self] in
+            do { try await Task.sleep(for: .milliseconds(300)) } catch { return }
+            let health = HealthKitManager.shared
+            guard !health.isRequestingAccess else { return }
+            health.refreshAuthorization()
+            let points = await withCheckedContinuation { continuation in
+                health.fetchWeightData(allHistory: true) { continuation.resume(returning: $0) }
+            }
+            guard !Task.isCancelled, let self else { return }
+            self.weights = points
+            self.schedule(container)
         }
     }
 
@@ -152,6 +163,17 @@ final class AwardCenter {
             let state = try await repository.update(container,
                 target: UserDefaults.standard.object(forKey: "dashboardTrainingDays") as? Int,
                 firstDay: UserSettings.shared.weekStartDay, favorite: favorite, weights: weights)
+            if let prior = snapshot, !state.historical {
+                let newRecords = state.ledger.records.subtracting(prior.ledger.records)
+                var alerts = [String]()
+                if HealthOptions.enabled("watchRecords"), !newRecords.isEmpty {
+                    alerts.append(String(localized: "New personal records: \(newRecords.count)"))
+                }
+                if HealthOptions.enabled("watchAwards"), !state.newIDs.isEmpty {
+                    alerts.append(String(localized: "Achievements unlocked: \(state.newIDs.count)"))
+                }
+                if !alerts.isEmpty { WatchConnectivityManager.shared.announce(alerts.joined(separator: " · ")) }
+            }
             snapshot = state
             message = nil
             if !state.newIDs.isEmpty {

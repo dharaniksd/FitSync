@@ -3,6 +3,26 @@ import SwiftData
 
 @MainActor
 enum SeedData {
+    private static let legacyIDs = [
+        "Push Day": "e8bf8d45-31fe-5b43-9628-c66b65befe30",
+        "Pull Day": "cbe2c613-dcb0-5541-97b8-c5bad759ab24",
+        "Leg Day": "842d7dac-999d-5c01-bc3b-16697c8fa04f",
+        "Day 1: Chest + Triceps": "a257d130-6cba-5887-aa30-f33ff099782e",
+        "Day 2: Back + Biceps": "d3dd5acc-57ab-5408-9886-dbd80a7395e7",
+        "Day 3: Cardio + Core": "6ca2b056-f573-5026-8e44-f1a49afa6f80",
+        "Day 4: Legs": "3028be69-ce7f-5946-afd8-a289dd461a36",
+        "Day 5: Shoulders + Core": "9eda77aa-bca2-5670-9dbe-20ced2486f92",
+        "Phase 3 – Upper, Lower, Push, Pull, Legs": "a94a7a36-5d2b-5e0d-bd1e-ebd2ad35c98d",
+        "Beginner Full Body – 12 Weeks": "4848dedf-e18d-5880-acf6-f33bdade1fff",
+        "Beginner Weight Loss – 8 Weeks": "a25ea8ed-1d20-561d-97a8-6915bdd6ee3a",
+        "Beginner Endurance – 6 Weeks": "809ee646-35a7-590a-be2d-519d2d6daa79",
+        "Intermediate Strength – 12 Weeks": "1f8f8399-49d7-507a-ad84-cabdd02f3b80",
+        "Intermediate Hypertrophy – 6 Months": "2b844209-6d83-56d6-8e47-85985e441ba0",
+        "Mobility & Flexibility – 8 Weeks": "d1ced9db-d451-5949-a549-4d2b473bd98b",
+        "Advanced Body Recomposition – 6 Months": "f6c26493-f58d-5bd2-b8fa-1c8138f811d8",
+        "Advanced Athletic Performance – 9 Months": "a38d6cae-28be-520a-809f-e69a49e78bcb",
+    ]
+
     // Animated GIF filename mapping for each exercise (hosted on GitHub)
     private static let exerciseGIFs: [String: String] = [
         "Barbell Back Squat": "Barbell_Back_Squat.gif",
@@ -129,6 +149,7 @@ enum SeedData {
     ]
 
     static func insertIfNeeded(into context: ModelContext) throws {
+        try migrateRegistry(in: context)
         // Bump this key when bundled exercises or media need another backfill.
         let exerciseSeed = "exercises.v1"
         let needsExercises = try !LibrarySeed.contains(exerciseSeed, in: context)
@@ -347,7 +368,7 @@ enum SeedData {
             uniquingKeysWith: { first, second in first.isUserCreated ? second : first }
         )
 
-        for ex in exercises {
+        for ex in exercises where ExerciseRegistry.redirects[ex.name] == nil {
             let key = ex.name.lowercased()
             // Determine exercise type: cardio names set or muscle starts with "Cardio"
             let isCardio = cardioNames.contains(key) || ex.muscle.lowercased().hasPrefix("cardio")
@@ -366,7 +387,9 @@ enum SeedData {
                 }
                 exercise = found
             } else {
+                guard let raw = ExerciseRegistry.identifiers[ex.name], let stableID = UUID(uuidString: raw) else { throw CocoaError(.fileReadCorruptFile) }
                 let created = Exercise(
+                    id: stableID,
                     name: ex.name,
                     primaryMuscle: ex.muscle,
                     equipment: ex.equipment,
@@ -422,10 +445,11 @@ enum SeedData {
         func upsertTemplate(title: String, notes: String) -> WorkoutTemplate {
             let key = title.lowercased()
             if let t = templatesByTitle[key] {
-                if t.notes.isEmpty { t.notes = notes }
+                // An existing title can belong to a personal template. Leave it intact.
                 return t
             }
             let t = WorkoutTemplate(title: title, notes: notes)
+            if let raw = legacyIDs[title], let id = UUID(uuidString: raw) { t.id = id }
             context.insert(t)
             templatesByTitle[key] = t
             return t
@@ -435,13 +459,15 @@ enum SeedData {
         let pullTemplate = upsertTemplate(title: "Pull Day", notes: "Back, biceps")
         let legTemplate = upsertTemplate(title: "Leg Day", notes: "Quads, hamstrings")
 
-        func ex(named n: String) -> Exercise? { byName[n.lowercased()] }
+        func ex(named n: String) -> Exercise? { byName[(ExerciseRegistry.redirects[n] ?? n).lowercased()] }
 
         func ensureItem(template: WorkoutTemplate, exerciseName: String, order: Int, sets: Int, reps: Int) {
-            guard let exercise = ex(named: exerciseName) else { return }
+            guard !existingTemplates.contains(where: { $0.id == template.id }), let exercise = ex(named: exerciseName) else { return }
             let exists = template.items.contains { $0.exercise?.id == exercise.id }
             if exists { return }
-            let item = TemplateItem(order: order, defaultSets: sets, defaultReps: reps)
+            let time = ["Plank": 30, "Treadmill (Cardio)": 1200, "Cycling (Cardio)": 600][exerciseName]
+            let item = TemplateItem(order: order, defaultSets: sets, defaultReps: time == nil ? reps : 0)
+            item.targetSeconds = time
             item.template = template
             item.exercise = exercise
             context.insert(item)
@@ -511,16 +537,89 @@ enum SeedData {
 }
 
 extension SeedData {
+    private static func migrateRegistry(in main: ModelContext) throws {
+        let marker = "canonical.v2"
+        let context = ModelContext(main.container)
+        context.autosaveEnabled = false
+        guard try !LibrarySeed.contains(marker, in: context) else { return }
+        let library = try context.fetch(FetchDescriptor<Exercise>())
+        let groups = Dictionary(grouping: library, by: \.name)
+        var changes: [UUID: Exercise] = [:]
+        for (alias, canonical) in ExerciseRegistry.redirects {
+            guard let sources = groups[alias], sources.count == 1, let source = sources.first,
+                  let targets = groups[canonical], targets.count == 1, let target = targets.first,
+                  !source.isUserCreated, !target.isUserCreated, source.id != target.id,
+                  source.exerciseType == target.exerciseType,
+                  source.equipment == ExerciseRegistry.originalEquipment[alias],
+                  target.equipment == ExerciseRegistry.originalEquipment[canonical] else { continue }
+            source.redirectID = target.id
+            changes[source.id] = target
+        }
+        try redirectReferences(changes, groups: groups, in: context)
+        context.insert(LibrarySeed(marker))
+        try context.save()
+    }
+
+    static func mergePersonal(_ source: Exercise, into target: Exercise, context: ModelContext) throws {
+        guard source.isUserCreated, source.redirectID == nil, !target.isUserCreated, target.redirectID == nil,
+              source.id != target.id, source.exerciseType == target.exerciseType,
+              ExerciseRegistry.key(source.name) == ExerciseRegistry.key(target.name),
+              ExerciseRegistry.equipmentKey(source.equipment) == ExerciseRegistry.equipmentKey(target.equipment) else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        try LibraryWrite.save(in: context) {
+            let groups = Dictionary(grouping: try context.fetch(FetchDescriptor<Exercise>()), by: \.name)
+            source.redirectID = target.id
+            try redirectReferences([source.id: target], groups: groups, in: context)
+        }
+    }
+
+    private static func redirectReferences(_ changes: [UUID: Exercise], groups: [String: [Exercise]], in context: ModelContext) throws {
+        if !changes.isEmpty {
+            for entry in try context.fetch(FetchDescriptor<PlanExerciseEntry>()) {
+                if let id = entry.exerciseID, let target = changes[id] {
+                    entry.exerciseID = target.id
+                } else if entry.exerciseID == nil, groups[entry.exerciseName]?.count == 1, let source = groups[entry.exerciseName]?.first, let target = changes[source.id] {
+                    entry.exerciseID = target.id
+                }
+            }
+            for item in try context.fetch(FetchDescriptor<TemplateItem>()) {
+                if let id = item.exercise?.id, let target = changes[id] { item.exercise = target }
+            }
+            for item in try context.fetch(FetchDescriptor<SessionExercise>()) {
+                if let id = item.exercise?.id, let target = changes[id] { item.exercise = target }
+            }
+            for record in try context.fetch(FetchDescriptor<PersonalRecord>()) {
+                if let target = changes[record.exerciseId] { record.exerciseId = target.id }
+            }
+            for stat in try context.fetch(FetchDescriptor<WorkoutStats>()) {
+                if let id = stat.exerciseId, let target = changes[id] { stat.exerciseId = target.id }
+            }
+        }
+    }
+
     static func seedPlansIfNeeded(in modelContext: ModelContext) throws {
+        try BundledLibrary.install(in: modelContext, plansOnly: true)
         guard try !LibrarySeed.contains("plans.v1", in: modelContext) else { return }
         let context = ModelContext(modelContext.container)
         let allPlans = try context.fetch(FetchDescriptor<WorkoutPlan>())
-        if !allPlans.contains(where: { $0.isDefaultPlan }) {
+        let bundledIDs = Set(BundledLibrary.shared?.plans.map(\.id) ?? [])
+        if !allPlans.contains(where: { $0.isDefaultPlan && !bundledIDs.contains($0.id) }) {
+            let library = try context.fetch(FetchDescriptor<Exercise>())
+            let names = Dictionary(grouping: library.filter { !$0.isUserCreated && $0.redirectID == nil }) { ExerciseRegistry.key($0.name) }
             for plan in DefaultPlansBuilder.allDefaultPlans() {
+                if let raw = legacyIDs[plan.title], let id = UUID(uuidString: raw) { plan.id = id }
+                for entry in plan.weeks.flatMap(\.days).flatMap(\.exercises) {
+                    if let hits = names[ExerciseRegistry.key(entry.exerciseName)], hits.count == 1 {
+                        entry.exerciseID = hits.first?.id
+                    }
+                }
                 context.insert(plan)
             }
         } else if !allPlans.contains(where: { $0.isDefaultPlan && $0.title == DefaultPlansBuilder.phaseThreeTitle }) {
-            context.insert(DefaultPlansBuilder.phaseThree())
+            let plan = DefaultPlansBuilder.phaseThree()
+            if let raw = legacyIDs[plan.title], let id = UUID(uuidString: raw) { plan.id = id }
+            context.insert(plan)
         }
         context.insert(LibrarySeed("plans.v1"))
         try context.save()

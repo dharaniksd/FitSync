@@ -48,9 +48,9 @@ struct PlanWorkoutLogView: View {
                     HStack(spacing: 12) {
                         Image(systemName: "figure.strengthtraining.traditional")
                             .font(.title2)
-                            .foregroundStyle(Color.accentColor)
+                            .foregroundStyle(Performance.Ink.accentText)
                             .frame(width: 48, height: 48)
-                            .background(Color.accentColor.opacity(0.12),
+                            .background(Performance.Ink.accentText.opacity(0.12),
                                         in: RoundedRectangle(cornerRadius: 12))
 
                         VStack(alignment: .leading, spacing: 3) {
@@ -59,7 +59,7 @@ struct PlanWorkoutLogView: View {
                             Text(plan.title)
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
-                                .lineLimit(1)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                     }
 
@@ -85,7 +85,7 @@ struct PlanWorkoutLogView: View {
                     ForEach(planDay.exercises.sorted { $0.order < $1.order }) { entry in
                         HStack(spacing: 12) {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(entry.exerciseName)
+                                Text(ExerciseRegistry.resolve(entry, in: allExercises)?.name ?? entry.exerciseName)
                                     .font(.subheadline.weight(.medium))
                                 HStack(spacing: 8) {
                                     Text("\(entry.sets) sets × \(entry.reps)")
@@ -100,26 +100,30 @@ struct PlanWorkoutLogView: View {
                                 if !entry.entryNotes.isEmpty {
                                     Text(entry.entryNotes)
                                         .font(.caption)
-                                        .foregroundStyle(.orange)
-                                        .lineLimit(2)
+                                        .foregroundStyle(Performance.Ink.achievement)
+                                        .fixedSize(horizontal: false, vertical: true)
                                 }
                             }
                             Spacer()
-                            if let exercise = allExercises.first(where: {
-                                $0.name.caseInsensitiveCompare(entry.exerciseName) == .orderedSame
-                            }) {
-                                Button("Preview", systemImage: "eye") {
+                            if let exercise = ExerciseRegistry.resolve(entry, in: allExercises) {
+                                Button {
                                     previewExercise = exercise
+                                } label: {
+                                    ExerciseArtwork(exercise: exercise, size: 68)
+                                        .overlay(alignment: .bottomTrailing) {
+                                            Image(systemName: "play.circle.fill").symbolRenderingMode(.palette)
+                                                .foregroundStyle(Performance.Ink.onAccent, Performance.Ink.accent)
+                                        }
                                 }
-                                .font(.subheadline)
+                                .accessibilityLabel("Preview \(exercise.name)")
                             } else {
                                 Image(systemName: "exclamationmark.circle.fill")
-                                    .foregroundStyle(.orange)
+                                    .foregroundStyle(Performance.Ink.achievement)
                                     .accessibilityLabel("Missing from exercise library")
                             }
                         }
                         .padding(.vertical, 2)
-                        if let exercise = allExercises.first(where: { $0.name.caseInsensitiveCompare(entry.exerciseName) == .orderedSame }) {
+                        if let exercise = ExerciseRegistry.resolve(entry, in: allExercises) {
                             ExerciseHistoryCard(exercise: exercise, target: PlannedWorkout.parseReps(entry.reps))
                         }
                     }
@@ -137,12 +141,12 @@ struct PlanWorkoutLogView: View {
                 } label: {
                     Label("Begin Workout", systemImage: "play.fill")
                         .frame(maxWidth: .infinity)
-                        .foregroundStyle(.white)
                 }
-                .listRowBackground(Color.accentColor)
+                .buttonStyle(PerformanceButtonStyle(kind: .primary))
+                .listRowBackground(Color.clear)
             }
         }
-        .listStyle(.insetGrouped)
+        .performanceList()
         .sheet(item: $previewExercise) { exercise in
             ExercisePreviewSheet(exercise: exercise)
         }
@@ -177,7 +181,7 @@ struct PlanWorkoutLogView: View {
         let missing = planDay.exercises
             .sorted { $0.order < $1.order }
             .filter { entry in
-                !allExercises.contains { $0.name.caseInsensitiveCompare(entry.exerciseName) == .orderedSame }
+                ExerciseRegistry.resolve(entry, in: allExercises) == nil
             }
             .map { $0.exerciseName }
 
@@ -219,12 +223,11 @@ enum PlannedWorkout {
 
         var order = 0
         for entry in planDay.exercises.sorted(by: { $0.order < $1.order }) {
-            guard let exercise = allExercises.first(where: {
-                $0.name.caseInsensitiveCompare(entry.exerciseName) == .orderedSame
-            }) else { continue }
+            guard let exercise = ExerciseRegistry.resolve(entry, in: allExercises) else { continue }
 
             let se = SessionExercise(order: order)
             se.exerciseNotes = entry.entryNotes
+            se.plannedRestSeconds = entry.restSeconds
             se.session = session
             se.exercise = exercise
             context.insert(se)
@@ -233,14 +236,26 @@ enum PlannedWorkout {
             // Parse target reps from plan (e.g. "8-12" → 10, "AMRAP" → 12, "8" → 8)
             let target = entry.reps.lowercased().trimmingCharacters(in: .whitespaces)
             let amount = Int(target.prefix(while: { $0.isNumber }))
-            let minutes = target.hasSuffix(" min") ? amount : nil
-            let seconds = target.hasSuffix(" sec") ? amount : nil
+            let minutes = target.contains(" min") ? amount : nil
+            let seconds = target.contains(" sec") ? amount : nil
             let duration = minutes.map { $0 * 60 } ?? seconds ?? 0
-            // Strength holds use seconds in the rep field, as in the plank template.
-            let targetReps = exercise.isCardio && duration > 0 ? 0 : seconds ?? parseReps(entry.reps)
+            let meters = target.hasSuffix("m") ? amount : exercise.name == "Sprint 40m" ? 40 : nil
+            let targetReps = duration > 0 || meters != nil || exercise.isCardio ? 0 : parseReps(entry.reps)
+            if target.contains("each") || target.contains("/leg") || (exercise.isCardio && duration == 0) {
+                se.exerciseNotes += "\n" + entry.reps
+            }
             for i in 1...setCount {
                 let setEntry = SetEntry(setNumber: i, reps: targetReps, weight: 0)
                 setEntry.durationSeconds = duration
+                setEntry.distanceMeters = meters
+                setEntry.fillableFields = SmartLogging.load | SmartLogging.level
+                let parts = entry.entryNotes.prefix(while: { !$0.isNewline }).split(separator: " ")
+                if parts.count == 4, entry.entryNotes.hasPrefix("[FitSync target] "),
+                   let value = Double(parts[2]), let unit = WeightUnit(rawValue: String(parts[3])),
+                   value.isFinite, (0...3000).contains(unit.convert(value, to: .kg)) {
+                    setEntry.weight = unit.convert(value, to: .kg)
+                    setEntry.fillableFields = SmartLogging.level
+                }
                 setEntry.sessionExercise = se
                 context.insert(setEntry)
             }
@@ -258,6 +273,7 @@ enum PlannedWorkout {
             let parts = trimmed.split(separator: "-")
             if let last = parts.last, let n = Int(last.trimmingCharacters(in: .whitespaces)) { return n }
         }
+        if trimmed.contains(" each") || trimmed.hasSuffix("/leg") { return Int(trimmed.prefix(while: { $0.isNumber })) ?? 0 }
         // Plain number
         if let n = Int(trimmed) { return n }
         // Fallback for AMRAP / descriptive

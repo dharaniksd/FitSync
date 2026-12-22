@@ -24,6 +24,7 @@ private struct PlanDetailContent: View {
     @Query private var sessions: [WorkoutSession]
     let allPlans: [WorkoutPlan]
     @State private var saveFailed = false
+    @State private var copy: WorkoutPlan?
 
     @State private var showingStartConfirm = false
     @State private var showingStopConfirm = false
@@ -37,46 +38,22 @@ private struct PlanDetailContent: View {
             // Goal Overview
             Section {
                 VStack(alignment: .leading, spacing: 12) {
-                    HStack(spacing: 14) {
-                        Image(systemName: plan.goal.icon)
-                            .font(.largeTitle)
-                            .foregroundStyle(Color.accentColor)
-                            .frame(width: 56, height: 56)
-                            .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
-
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(plan.goal.rawValue)
-                                .font(.title3.weight(.semibold))
-                            HStack(spacing: 8) {
-                                Label(plan.expertise.rawValue, systemImage: plan.expertise.icon)
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
-                                Text("•")
-                                    .foregroundStyle(.secondary)
-                                Label(plan.duration.rawValue, systemImage: "calendar")
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
+                    PlanRowView(plan: plan)
+                    if !plan.planDescription.isEmpty {
+                        Text(plan.planDescription)
+                            .font(.body).foregroundStyle(Performance.Ink.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
-
-                    Text(plan.planDescription)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-
-                    // Stats row
-                    HStack(spacing: 0) {
-                        PlanStatPill(value: "\(plan.duration.totalWeeks)", label: "Weeks")
-                        Divider().frame(height: 30)
-                        PlanStatPill(value: weeksPerDay, label: "Days/Wk")
-                        Divider().frame(height: 30)
-                        PlanStatPill(value: plan.expertise.rawValue, label: "Level")
+                    if let first = progress.weeks.first {
+                        Label(first.trainingDays.count == 1 ? LocalizedStringKey("1 workout in the first week")
+                              : "\(first.trainingDays.count) workouts in the first week", systemImage: "calendar")
+                            .font(.subheadline)
                     }
-                    .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+                    LabeledContent("Total weeks", value: plan.duration.totalWeeks.formatted())
+                    LibraryFavorite(id: plan.id)
                 }
-                .padding(.vertical, 6)
             }
+            .listRowBackground(Performance.Ink.surface)
 
             // Active Progress
             if plan.isActive {
@@ -96,11 +73,11 @@ private struct PlanDetailContent: View {
                             Spacer()
                             Text("\(Int(progress.fraction * 100))% done")
                                 .font(.subheadline.weight(.medium))
-                                .foregroundStyle(Color.accentColor)
+                                .foregroundStyle(Performance.Ink.accentText)
                         }
 
                         ProgressView(value: progress.fraction)
-                            .tint(Color.accentColor)
+                            .tint(Performance.Ink.accentText)
                             .scaleEffect(x: 1, y: 1.5)
 
                         if let week = progress.currentWeek {
@@ -113,7 +90,7 @@ private struct PlanDetailContent: View {
                         VStack(alignment: .leading, spacing: 8) {
                             HStack(spacing: 8) {
                                 Image(systemName: today.isRestDay ? "moon.zzz.fill" : "figure.strengthtraining.traditional")
-                                    .foregroundStyle(today.isRestDay ? .secondary : Color.accentColor)
+                                    .foregroundStyle(today.isRestDay ? .secondary : Performance.Ink.accentText)
                                 Text("Up Next — \(today.label)")
                                     .font(.subheadline.weight(.medium))
                             }
@@ -139,9 +116,8 @@ private struct PlanDetailContent: View {
                                 } label: {
                                     Label("Start Workout", systemImage: "play.circle.fill")
                                         .frame(maxWidth: .infinity)
-                                        .foregroundStyle(.white)
                                 }
-                                .buttonStyle(.borderedProminent)
+                                .buttonStyle(PerformanceButtonStyle(kind: .primary))
                                 .disabled(sessions.contains { !$0.isFinished })
                                 .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
                             }
@@ -176,45 +152,24 @@ private struct PlanDetailContent: View {
                         NavigationLink {
                             PlanWeekDetailView(plan: plan, week: week)
                         } label: {
-                            HStack(spacing: 12) {
-                                Text("W\(plan.displayWeek(week))")
-                                    .font(.caption.weight(.bold))
-                                    .frame(width: 34, height: 34)
-                                    .background(weekNumberColor(week.weekNumber), in: RoundedRectangle(cornerRadius: 8))
-                                    .foregroundStyle(.white)
-
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(week.focus)
-                                        .font(.subheadline)
-                                        .lineLimit(1)
-                                    Text(progress.summary(week))
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                    if !week.weekNotes.isEmpty {
-                                        Text(week.weekNotes)
-                                            .font(.caption)
-                                            .foregroundStyle(.orange)
-                                            .lineLimit(1)
-                                    }
+                            VStack(alignment: .leading, spacing: Performance.Space.xs) {
+                                Text("Week \(plan.displayWeek(week))")
+                                    .font(.headline).foregroundStyle(Performance.Ink.accentText)
+                                if !week.focus.isEmpty { Text(week.focus).font(.body.weight(.medium)) }
+                                Text(progress.summary(week)).font(.subheadline).foregroundStyle(Performance.Ink.secondary)
+                                if !week.weekNotes.isEmpty {
+                                    Text(week.weekNotes).font(.footnote).foregroundStyle(Performance.Ink.secondary)
                                 }
-
-                                Spacer()
-
                                 if !week.trainingDays.isEmpty && week.trainingDays.allSatisfy({ progress.completion($0) != nil || $0.skippedAt != nil }) {
-                                    Label("Finished", systemImage: "checkmark.circle.fill")
-                                        .labelStyle(.iconOnly)
-                                        .foregroundStyle(.green)
+                                    Label("Finished", systemImage: "checkmark.circle.fill").font(.subheadline)
                                 } else if plan.isActive, progress.currentWeek?.id == week.id {
-                                    Text("NOW")
-                                        .font(.caption2.weight(.bold))
-                                        .padding(.horizontal, 7)
-                                        .padding(.vertical, 3)
-                                        .background(Color.accentColor, in: Capsule())
-                                        .foregroundStyle(.white)
+                                    Label("Current week", systemImage: "calendar").font(.subheadline.bold())
                                 }
                             }
-                            .padding(.vertical, 2)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.vertical, Performance.Space.xs)
                         }
+                        .listRowBackground(Performance.Ink.surface)
                     }
 
                     if plan.weeks.count > 8 {
@@ -229,7 +184,7 @@ private struct PlanDetailContent: View {
                                     .font(.caption)
                                 Spacer()
                             }
-                            .foregroundStyle(Color.accentColor)
+                            .foregroundStyle(Performance.Ink.accentText)
                         }
                     }
                 } header: {
@@ -237,6 +192,37 @@ private struct PlanDetailContent: View {
                         .textCase(.none)
                         .font(.subheadline.weight(.semibold))
                 }
+            }
+
+            Section {
+                Button("Duplicate as personal plan", systemImage: "doc.on.doc") {
+                    let personal = plan.personalCopy()
+                    do {
+                        try LibraryWrite.save(in: modelContext) { modelContext.insert(personal) }
+                        copy = personal
+                    } catch { saveFailed = true }
+                }
+                if !plan.isDefaultPlan {
+                    NavigationLink("Customize schedule") { PersonalSchedule(plan: plan) }
+                }
+                if progress.total > 0 && progress.weeks.flatMap(\.trainingDays).allSatisfy({ progress.completion($0) != nil }) {
+                    if plan.isActive {
+                        Button("Complete plan") { setActive(false) }
+                    }
+                    Label("Schedule finished", systemImage: "checkmark.circle")
+                    NavigationLink("Choose your next plan") { LibraryDiscovery() }
+                }
+                if plan.isActive {
+                    Button("Pause plan") { plan.pausedAt = .now; setActive(false) }
+                } else if plan.pausedAt != nil || progress.logs.count > 0 || plan.weeks.flatMap(\.days).contains(where: { $0.manuallyCompletedAt != nil }) {
+                    Button("Resume plan") {
+                        startDate = plan.startDate.addingTimeInterval(plan.pausedAt.map { Date.now.timeIntervalSince($0) } ?? 0)
+                        setActive(true)
+                    }
+                }
+            }
+            .sheet(item: $copy) { personal in
+                NavigationStack { PersonalSchedule(plan: personal) }
             }
 
             // Action Button
@@ -255,14 +241,14 @@ private struct PlanDetailContent: View {
                         Label("Start This Plan", systemImage: "play.fill")
                             .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(PerformanceButtonStyle(kind: .primary))
                     .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
                 }
             }
         }
-        .listStyle(.insetGrouped)
-        .navigationTitle(plan.title)
-        .navigationBarTitleDisplayMode(.large)
+        .performanceList()
+        .navigationTitle("Plan Details")
+        .navigationBarTitleDisplayMode(.inline)
         .confirmationDialog(
             "Start \"\(plan.title)\"?",
             isPresented: $showingStartConfirm,
@@ -293,26 +279,12 @@ private struct PlanDetailContent: View {
 
     // MARK: - Helpers
 
-    private var weeksPerDay: String {
-        guard let firstWeek = plan.weeks.first else { return "3" }
-        let trainingDays = firstWeek.days.filter { !$0.isRestDay }.count
-        return "\(trainingDays)"
-    }
-
-    private func weekNumberColor(_ num: Int) -> Color {
-        if num % 4 == 0 { return .orange }   // deload
-        switch num % 3 {
-        case 0: return .purple
-        case 1: return .accentColor
-        default: return .teal
-        }
-    }
-
     private func setActive(_ active: Bool) {
         do {
             try LibraryWrite.save(in: modelContext) {
                 if active {
                     allPlans.filter { $0.isActive }.forEach { $0.isActive = false }
+                    plan.pausedAt = nil
                     plan.startDate = startDate
                 }
                 plan.isActive = active
@@ -320,24 +292,5 @@ private struct PlanDetailContent: View {
         } catch {
             saveFailed = true
         }
-    }
-}
-
-// MARK: - PlanStatPill
-
-struct PlanStatPill: View {
-    let value: String
-    let label: String
-
-    var body: some View {
-        VStack(spacing: 2) {
-            Text(value)
-                .font(.subheadline.weight(.bold))
-            Text(label)
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 8)
     }
 }

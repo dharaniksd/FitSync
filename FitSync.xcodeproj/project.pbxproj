@@ -22,6 +22,11 @@
 		319E916330D3EA1D003ACB86 /* FitSyncWidgetsExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 319E915330D3EA1C003ACB86 /* FitSyncWidgetsExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		319E917130D3EA39003ACB86 /* FitSyncWatch Watch App.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 319E917030D3EA39003ACB86 /* FitSyncWatch Watch App.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		31AC90C030D57EFE00EDBE30 /* CoachChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31AC90BF30D57EFE00EDBE30 /* CoachChatView.swift */; };
+		31D3420C30D7EDE100993E3D /* PerformancePalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31D3420B30D7EDE100993E3D /* PerformancePalette.swift */; };
+		31D3420E30D7EDF400993E3D /* PerformanceTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31D3420D30D7EDF400993E3D /* PerformanceTheme.swift */; };
+		31D3421030D7EE0F00993E3D /* PerformanceControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31D3420F30D7EE0F00993E3D /* PerformanceControls.swift */; };
+		31D3421230D7EE2100993E3D /* PerformanceIndicators.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31D3421130D7EE2100993E3D /* PerformanceIndicators.swift */; };
+		31D3421430D7EE3700993E3D /* PerformanceCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31D3421330D7EE3700993E3D /* PerformanceCatalog.swift */; };
 		342F6F307BC44811BD65EF4C /* TodayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F52C6F9DBC7449BDAC187A04 /* TodayView.swift */; };
 		3D4B6555C238415480F39A62 /* YouTubeWebView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE63B56A2BA1432E9DD5A7B4 /* YouTubeWebView.swift */; };
 		47771A0CF63A4B39BA862750 /* FitSyncApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3EFB4E65A614FF1A7092440 /* FitSyncApp.swift */; };
@@ -36,6 +41,11 @@
 		993A61024EF148F1A2658B4D /* ExerciseDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F569FC257D2641CC80558A87 /* ExerciseDetailView.swift */; };
 		9B2AC4FC0D5E4A0EB80879BC /* AppError.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74B23154570F468AB3E0A12E /* AppError.swift */; };
 		A56A15443835485099E4D942 /* SeedData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1CBF0200A33442FBB0028DFE /* SeedData.swift */; };
+		AF2026003835485099E4D942 /* WorkoutLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF202600A33442FBB0028DFE /* WorkoutLibrary.swift */; };
+		AA1200000000000000000000 /* FitExchange.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB1200000000000000000000 /* FitExchange.swift */; };
+		AA1200000000000000000001 /* ExchangeStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB1200000000000000000001 /* ExchangeStore.swift */; };
+		AA1200000000000000000002 /* ExchangePrompt.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB1200000000000000000002 /* ExchangePrompt.swift */; };
+		AA1200000000000000000003 /* ExchangeViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB1200000000000000000003 /* ExchangeViews.swift */; };
 		AA1B2C3D4E5F0A1B0E1F0E1F /* NotificationManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1B2C3D4E5F6A7B8C9D0E1E /* NotificationManager.swift */; };
 		AC7BC9543CE85F59AB0B6527 /* achievements.json in Resources */ = {isa = PBXBuildFile; fileRef = E12B7242357E57F281A6AE99 /* achievements.json */; };
 		B1C2D3E4F506070809A0B0C0 /* AdvancedAnalyticsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2C3D4E5F6070809100A0B0C /* AdvancedAnalyticsView.swift */; };
@@ -78,6 +88,7 @@
 		EB69118BE03540C9A95BAEFA /* SessionExercise.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD17BE38E17D43DA95D695ED /* SessionExercise.swift */; };
 		F10203040506070809A0B0C0 /* RestTimerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20304050607080910B0C0D0 /* RestTimerView.swift */; };
 		F1D08E1068EE564BB901E9AC /* xp_ranks.json in Resources */ = {isa = PBXBuildFile; fileRef = 612953BF8B0051C4BF8352D9 /* xp_ranks.json */; };
+		AF20260068EE564BB901E9AC /* WorkoutLibrary.json in Resources */ = {isa = PBXBuildFile; fileRef = AF2026008B0051C4BF8352D9 /* WorkoutLibrary.json */; };
 		F5A5BCD11A614314909918BA /* MediaHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E15E5477CC84F84AAEC107F /* MediaHelper.swift */; };
 		F5C06F912D6A43A695707116 /* UserSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB8D566D49664FCCA897B752 /* UserSettings.swift */; };
 		F635568BFEFF55D49CC6BBD4 /* AwardEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC808455FF725AB9BFB0E639 /* AwardEngine.swift */; };
@@ -100,6 +111,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = 319E916F30D3EA39003ACB86;
 			remoteInfo = "FitSyncWatch Watch App";
+		};
+		31D16A7F30D98E4B00661276 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = DDB95B8D55404B7A961C93D1 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 89F8AAFA69A44D6CA66C7AE6;
+			remoteInfo = FitSync;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -134,12 +152,19 @@
 		12EB851E432A49E3915E9BB8 /* RenphoHealthManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RenphoHealthManager.swift; sourceTree = "<group>"; };
 		149A8FFC097A4BB1ABBCFD1C /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		1CBF0200A33442FBB0028DFE /* SeedData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeedData.swift; sourceTree = "<group>"; };
+		AF202600A33442FBB0028DFE /* WorkoutLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutLibrary.swift; sourceTree = "<group>"; };
 		2F80560712365CEBB2A64781 /* AwardViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AwardViews.swift; sourceTree = "<group>"; };
 		319E915330D3EA1C003ACB86 /* FitSyncWidgetsExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = FitSyncWidgetsExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		319E915530D3EA1C003ACB86 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = /System/Library/Frameworks/WidgetKit.framework; sourceTree = "<absolute>"; };
 		319E915730D3EA1C003ACB86 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = /System/Library/Frameworks/SwiftUI.framework; sourceTree = "<absolute>"; };
 		319E917030D3EA39003ACB86 /* FitSyncWatch Watch App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "FitSyncWatch Watch App.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		31AC90BF30D57EFE00EDBE30 /* CoachChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachChatView.swift; sourceTree = "<group>"; };
+		31D16A7B30D98E4B00661276 /* FitSyncExchangeUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = FitSyncExchangeUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		31D3420B30D7EDE100993E3D /* PerformancePalette.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PerformancePalette.swift; sourceTree = "<group>"; };
+		31D3420D30D7EDF400993E3D /* PerformanceTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PerformanceTheme.swift; sourceTree = "<group>"; };
+		31D3420F30D7EE0F00993E3D /* PerformanceControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PerformanceControls.swift; sourceTree = "<group>"; };
+		31D3421130D7EE2100993E3D /* PerformanceIndicators.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PerformanceIndicators.swift; sourceTree = "<group>"; };
+		31D3421330D7EE3700993E3D /* PerformanceCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PerformanceCatalog.swift; sourceTree = "<group>"; };
 		32BC410301AA42818B31836F /* HealthKitManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthKitManager.swift; sourceTree = "<group>"; };
 		3E15E5477CC84F84AAEC107F /* MediaHelper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaHelper.swift; sourceTree = "<group>"; };
 		40A1E06256134F91B460AE07 /* ActiveSessionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActiveSessionView.swift; sourceTree = "<group>"; };
@@ -147,6 +172,7 @@
 		5A1B2C3D4E5F6A7B8C9D0E1E /* ImportManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportManager.swift; sourceTree = "<group>"; };
 		5CBEC2836F124A2B8439B6D0 /* WatchConnectivityManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchConnectivityManager.swift; sourceTree = "<group>"; };
 		612953BF8B0051C4BF8352D9 /* xp_ranks.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = xp_ranks.json; sourceTree = "<group>"; };
+		AF2026008B0051C4BF8352D9 /* WorkoutLibrary.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = WorkoutLibrary.json; sourceTree = "<group>"; };
 		65D9F6562E8B46CD84A180E3 /* AppLogger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLogger.swift; sourceTree = "<group>"; };
 		6B09B6804D0B4882BF49F817 /* SessionDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionDetailView.swift; sourceTree = "<group>"; };
 		74B23154570F468AB3E0A12E /* AppError.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppError.swift; sourceTree = "<group>"; };
@@ -175,6 +201,10 @@
 		B2C3D4E5F6070809100A0B0C /* AdvancedAnalyticsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdvancedAnalyticsView.swift; sourceTree = "<group>"; };
 		B308CEEC6B7943ACA48D6925 /* YouTubeHelper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YouTubeHelper.swift; sourceTree = "<group>"; };
 		B8129BC19F4D42358DDE8120 /* ExerciseGIFs */ = {isa = PBXFileReference; lastKnownFileType = folder; path = ExerciseGIFs; sourceTree = "<group>"; };
+		BB1200000000000000000000 /* FitExchange.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FitExchange.swift; sourceTree = "<group>"; };
+		BB1200000000000000000001 /* ExchangeStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExchangeStore.swift; sourceTree = "<group>"; };
+		BB1200000000000000000002 /* ExchangePrompt.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExchangePrompt.swift; sourceTree = "<group>"; };
+		BB1200000000000000000003 /* ExchangeViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExchangeViews.swift; sourceTree = "<group>"; };
 		BB8D566D49664FCCA897B752 /* UserSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserSettings.swift; sourceTree = "<group>"; };
 		BD17BE38E17D43DA95D695ED /* SessionExercise.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionExercise.swift; sourceTree = "<group>"; };
 		BE63B56A2BA1432E9DD5A7B4 /* YouTubeWebView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YouTubeWebView.swift; sourceTree = "<group>"; };
@@ -222,6 +252,7 @@
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		319E915930D3EA1C003ACB86 /* FitSyncWidgets */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (319E916730D3EA1D003ACB86 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); explicitFileTypes = {}; explicitFolders = (); path = FitSyncWidgets; sourceTree = "<group>"; };
 		319E917430D3EA39003ACB86 /* FitSyncWatch Watch App */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = "FitSyncWatch Watch App"; sourceTree = "<group>"; };
+		31D16A7C30D98E4B00661276 /* FitSyncExchangeUITests */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = FitSyncExchangeUITests; sourceTree = "<group>"; };
 		E136645E9FC3478CBE90AF32 /* FitSyncShared */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = FitSyncShared; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
@@ -243,6 +274,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		319E916D30D3EA39003ACB86 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		31D16A7830D98E4B00661276 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -289,6 +327,18 @@
 			name = Frameworks;
 			sourceTree = "<group>";
 		};
+		31D3420A30D7EDD100993E3D /* DesignSystem */ = {
+			isa = PBXGroup;
+			children = (
+				31D3420B30D7EDE100993E3D /* PerformancePalette.swift */,
+				31D3420D30D7EDF400993E3D /* PerformanceTheme.swift */,
+				31D3420F30D7EE0F00993E3D /* PerformanceControls.swift */,
+				31D3421130D7EE2100993E3D /* PerformanceIndicators.swift */,
+				31D3421330D7EE3700993E3D /* PerformanceCatalog.swift */,
+			);
+			path = DesignSystem;
+			sourceTree = "<group>";
+		};
 		3F8A56A8D53041D7A918D0DD /* History */ = {
 			isa = PBXGroup;
 			children = (
@@ -317,6 +367,7 @@
 				E136645E9FC3478CBE90AF32 /* FitSyncShared */,
 				319E915930D3EA1C003ACB86 /* FitSyncWidgets */,
 				319E917430D3EA39003ACB86 /* FitSyncWatch Watch App */,
+				31D16A7C30D98E4B00661276 /* FitSyncExchangeUITests */,
 				319E915430D3EA1C003ACB86 /* Frameworks */,
 				CC1D0C7FAED24D819B0A7283 /* Products */,
 			);
@@ -327,6 +378,7 @@
 			children = (
 				C3EFB4E65A614FF1A7092440 /* FitSyncApp.swift */,
 				1CBF0200A33442FBB0028DFE /* SeedData.swift */,
+				AF202600A33442FBB0028DFE /* WorkoutLibrary.swift */,
 				2F80560712365CEBB2A64781 /* AwardViews.swift */,
 				ABF2E471D0D25AE99DB5F903 /* AwardStore.swift */,
 				CC808455FF725AB9BFB0E639 /* AwardEngine.swift */,
@@ -337,9 +389,11 @@
 				BDD1CCF0FDC0455CAEE7142A /* WebView */,
 				DF5E0EFA97D24D91BDF53F27 /* Assets.xcassets */,
 				612953BF8B0051C4BF8352D9 /* xp_ranks.json */,
+				AF2026008B0051C4BF8352D9 /* WorkoutLibrary.json */,
 				E12B7242357E57F281A6AE99 /* achievements.json */,
 				B8129BC19F4D42358DDE8120 /* ExerciseGIFs */,
 				BC5A0618CC854AACA1AEF200 /* Preview Content */,
+				31D3420A30D7EDD100993E3D /* DesignSystem */,
 			);
 			path = FitSync;
 			sourceTree = "<group>";
@@ -395,6 +449,10 @@
 				12EB851E432A49E3915E9BB8 /* RenphoHealthManager.swift */,
 				5CBEC2836F124A2B8439B6D0 /* WatchConnectivityManager.swift */,
 				D1AA5B74C3494DD1A9CF5A15 /* WorkoutDataExporter.swift */,
+				BB1200000000000000000003 /* ExchangeViews.swift */,
+				BB1200000000000000000002 /* ExchangePrompt.swift */,
+				BB1200000000000000000001 /* ExchangeStore.swift */,
+				BB1200000000000000000000 /* FitExchange.swift */,
 				AA1B2C3D4E5F6A7B8C9D0E1E /* NotificationManager.swift */,
 				5A1B2C3D4E5F6A7B8C9D0E1E /* ImportManager.swift */,
 				AA0006006006006006006006 /* AIWorkoutAnalysisService.swift */,
@@ -441,6 +499,7 @@
 				0FFB6A0ED313413180FAF1E2 /* FitSync.app */,
 				319E915330D3EA1C003ACB86 /* FitSyncWidgetsExtension.appex */,
 				319E917030D3EA39003ACB86 /* FitSyncWatch Watch App.app */,
+				31D16A7B30D98E4B00661276 /* FitSyncExchangeUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -516,6 +575,29 @@
 			productReference = 319E917030D3EA39003ACB86 /* FitSyncWatch Watch App.app */;
 			productType = "com.apple.product-type.application";
 		};
+		31D16A7A30D98E4B00661276 /* FitSyncExchangeUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 31D16A8330D98E4B00661276 /* Build configuration list for PBXNativeTarget "FitSyncExchangeUITests" */;
+			buildPhases = (
+				31D16A7730D98E4B00661276 /* Sources */,
+				31D16A7830D98E4B00661276 /* Frameworks */,
+				31D16A7930D98E4B00661276 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				31D16A8030D98E4B00661276 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				31D16A7C30D98E4B00661276 /* FitSyncExchangeUITests */,
+			);
+			name = FitSyncExchangeUITests;
+			packageProductDependencies = (
+			);
+			productName = FitSyncExchangeUITests;
+			productReference = 31D16A7B30D98E4B00661276 /* FitSyncExchangeUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 		89F8AAFA69A44D6CA66C7AE6 /* FitSync */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 77A61873FF2F4318926AA8AA /* Build configuration list for PBXNativeTarget "FitSync" */;
@@ -548,13 +630,17 @@
 			attributes = {
 				BuildIndependentTargetsInParallel = 1;
 				LastSwiftUpdateCheck = 2730;
-				LastUpgradeCheck = 2640;
+				LastUpgradeCheck = 2730;
 				TargetAttributes = {
 					319E915230D3EA1C003ACB86 = {
 						CreatedOnToolsVersion = 27.3;
 					};
 					319E916F30D3EA39003ACB86 = {
 						CreatedOnToolsVersion = 27.3;
+					};
+					31D16A7A30D98E4B00661276 = {
+						CreatedOnToolsVersion = 27.3;
+						TestTargetID = 89F8AAFA69A44D6CA66C7AE6;
 					};
 					89F8AAFA69A44D6CA66C7AE6 = {
 						CreatedOnToolsVersion = 15.4;
@@ -577,6 +663,7 @@
 				89F8AAFA69A44D6CA66C7AE6 /* FitSync */,
 				319E915230D3EA1C003ACB86 /* FitSyncWidgetsExtension */,
 				319E916F30D3EA39003ACB86 /* FitSyncWatch Watch App */,
+				31D16A7A30D98E4B00661276 /* FitSyncExchangeUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -596,12 +683,20 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		31D16A7930D98E4B00661276 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		DC667394A5EA439CB3C5C86B /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 				0DDCB3C6339F438EB8E6E9F2 /* Assets.xcassets in Resources */,
 				F1D08E1068EE564BB901E9AC /* xp_ranks.json in Resources */,
+				AF20260068EE564BB901E9AC /* WorkoutLibrary.json in Resources */,
 				AC7BC9543CE85F59AB0B6527 /* achievements.json in Resources */,
 				B8129BC19F4D42358DDE8121 /* ExerciseGIFs in Resources */,
 				CC1E34F0BCD945369EC192A3 /* Preview Assets.xcassets in Resources */,
@@ -619,6 +714,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		319E916C30D3EA39003ACB86 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		31D16A7730D98E4B00661276 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -646,12 +748,15 @@
 				0DC538622F44495796179A73 /* ActiveSessionView.swift in Sources */,
 				03EBB4B4F2AF4E98A4F33A6B /* HistoryView.swift in Sources */,
 				71D02F7493F648A7B8FA9F91 /* SessionDetailView.swift in Sources */,
+				31D3421230D7EE2100993E3D /* PerformanceIndicators.swift in Sources */,
 				6A534F33F35543C197FA3347 /* SettingsView.swift in Sources */,
 				B4F5A9BA97D94E318802A296 /* YouTubeHelper.swift in Sources */,
 				F5A5BCD11A614314909918BA /* MediaHelper.swift in Sources */,
 				3D4B6555C238415480F39A62 /* YouTubeWebView.swift in Sources */,
+				31D3420E30D7EDF400993E3D /* PerformanceTheme.swift in Sources */,
 				WV0002001001001001001001 /* MuscleMapWebView.swift in Sources */,
 				A56A15443835485099E4D942 /* SeedData.swift in Sources */,
+				AF2026003835485099E4D942 /* WorkoutLibrary.swift in Sources */,
 				658ACAFF2CFF532DA275ED81 /* AwardViews.swift in Sources */,
 				2A8BB16F94C25D79BA0F2320 /* AwardStore.swift in Sources */,
 				F635568BFEFF55D49CC6BBD4 /* AwardEngine.swift in Sources */,
@@ -663,6 +768,10 @@
 				09F590474C034E61B9C8972A /* RenphoHealthManager.swift in Sources */,
 				D5A6E5312283405A8775E765 /* WatchConnectivityManager.swift in Sources */,
 				BF37A6D2C3E449B5A38832E7 /* WorkoutDataExporter.swift in Sources */,
+				AA1200000000000000000003 /* ExchangeViews.swift in Sources */,
+				AA1200000000000000000002 /* ExchangePrompt.swift in Sources */,
+				AA1200000000000000000001 /* ExchangeStore.swift in Sources */,
+				AA1200000000000000000000 /* FitExchange.swift in Sources */,
 				AA1B2C3D4E5F0A1B0E1F0E1F /* NotificationManager.swift in Sources */,
 				5A1B2C3D4E5F6A7B8C9D0E1F /* ImportManager.swift in Sources */,
 				F77DB6CCEDA348319F7E5A6B /* AttendanceRecord.swift in Sources */,
@@ -677,13 +786,16 @@
 				110203040506070809A0B0C0 /* ExercisesViewModel.swift in Sources */,
 				BB0001001001001001001001 /* WorkoutGoal.swift in Sources */,
 				BB0002002002002002002002 /* GoalsAndAchievementsView.swift in Sources */,
+				31D3421030D7EE0F00993E3D /* PerformanceControls.swift in Sources */,
 				BB0003003003003003003003 /* WorkoutAIAnalysisView.swift in Sources */,
 				BB0004004004004004004004 /* ProgressChartsView.swift in Sources */,
+				31D3421430D7EE3700993E3D /* PerformanceCatalog.swift in Sources */,
 				BB0005005005005005005005 /* WorkoutAnalysisViewModel.swift in Sources */,
 				BB0006006006006006006006 /* AIWorkoutAnalysisService.swift in Sources */,
 				BB0007007007007007007007 /* PlateCalculatorView.swift in Sources */,
 				BB0008008008008008008008 /* HeaderStylesPreview.swift in Sources */,
 				CC0022022022022022022022 /* GIFImageView.swift in Sources */,
+				31D3420C30D7EDE100993E3D /* PerformancePalette.swift in Sources */,
 				CC0010010010010010010010 /* ExercisePreviewSheet.swift in Sources */,
 				CC0011011011011011011011 /* CalorieBurnCalculator.swift in Sources */,
 				CC0012012012012012012012 /* DefaultPlansBuilder.swift in Sources */,
@@ -713,6 +825,11 @@
 			target = 319E916F30D3EA39003ACB86 /* FitSyncWatch Watch App */;
 			targetProxy = 319E917230D3EA39003ACB86 /* PBXContainerItemProxy */;
 		};
+		31D16A8030D98E4B00661276 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 89F8AAFA69A44D6CA66C7AE6 /* FitSync */;
+			targetProxy = 31D16A7F30D98E4B00661276 /* PBXContainerItemProxy */;
+		};
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
@@ -724,7 +841,7 @@
 				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
 				CODE_SIGN_ENTITLEMENTS = FitSync.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 10;
 				ENABLE_APP_SANDBOX = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = FitSyncWidgets/Info.plist;
@@ -767,7 +884,7 @@
 				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
 				CODE_SIGN_ENTITLEMENTS = FitSync.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 10;
 				ENABLE_APP_SANDBOX = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = FitSyncWidgets/Info.plist;
@@ -809,12 +926,16 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = FitSyncWatch.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 10;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "FitSyncWatch-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = FitSyncWatch;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "Show live heart rate, energy and distance during Watch workouts.";
+				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Record a Watch workout and its measured activity in Apple Health.";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
 				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.fitsync.workouttracker;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -844,12 +965,16 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = FitSyncWatch.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 10;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "FitSyncWatch-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = FitSyncWatch;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "Show live heart rate, energy and distance during Watch workouts.";
+				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Record a Watch workout and its measured activity in Apple Health.";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
 				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.fitsync.workouttracker;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -871,6 +996,51 @@
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 4;
 				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Release;
+		};
+		31D16A8130D98E4B00661276 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.fitsync.workouttracker.FitSyncExchangeUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = FitSync;
+			};
+			name = Debug;
+		};
+		31D16A8230D98E4B00661276 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MARKETING_VERSION = 1.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				PRODUCT_BUNDLE_IDENTIFIER = com.fitsync.workouttracker.FitSyncExchangeUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = FitSync;
 			};
 			name = Release;
 		};
@@ -942,7 +1112,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = FitSyncApp.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 10;
 				DEVELOPMENT_ASSET_PATHS = "\"FitSync/Preview Content\"";
 				DEVELOPMENT_TEAM = YZP837D2JN;
 				ENABLE_PREVIEWS = YES;
@@ -950,8 +1120,8 @@
 				INFOPLIST_KEY_CFBundleDisplayName = FitSync;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_NSCameraUsageDescription = "FitSync uses your camera to capture exercise photos.";
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "FitSync reads your workouts, heart rate, and body weight from Apple Health to show stats and track progress.";
-				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "FitSync saves your workouts, calories burned, and body weight to Apple Health to keep your fitness data in sync.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "Review completed workouts, distance, active energy and heart rate, and use body weight for strength awards.";
+				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Save completed workouts and optional estimated active energy to Apple Health.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "FitSync reads your photo library to attach images to exercises.";
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -984,7 +1154,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = FitSyncApp.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 10;
 				DEVELOPMENT_ASSET_PATHS = "\"FitSync/Preview Content\"";
 				DEVELOPMENT_TEAM = YZP837D2JN;
 				ENABLE_PREVIEWS = YES;
@@ -992,8 +1162,8 @@
 				INFOPLIST_KEY_CFBundleDisplayName = FitSync;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_NSCameraUsageDescription = "FitSync uses your camera to capture exercise photos.";
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "FitSync reads your workouts, heart rate, and body weight from Apple Health to show stats and track progress.";
-				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "FitSync saves your workouts, calories burned, and body weight to Apple Health to keep your fitness data in sync.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "Review completed workouts, distance, active energy and heart rate, and use body weight for strength awards.";
+				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Save completed workouts and optional estimated active energy to Apple Health.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "FitSync reads your photo library to attach images to exercises.";
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -1104,6 +1274,15 @@
 			buildConfigurations = (
 				319E917C30D3EA3A003ACB86 /* Debug */,
 				319E917D30D3EA3A003ACB86 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		31D16A8330D98E4B00661276 /* Build configuration list for PBXNativeTarget "FitSyncExchangeUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				31D16A8130D98E4B00661276 /* Debug */,
+				31D16A8230D98E4B00661276 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

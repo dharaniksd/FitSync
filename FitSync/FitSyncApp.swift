@@ -9,51 +9,85 @@ struct FitSyncApp: App {
 
     @State private var awards = AwardCenter()
 
+    init() {
+        HealthKitManager.shared.receiveWatchWorkouts()
+    }
+
     var body: some Scene {
         WindowGroup {
-            Group {
-                if let container = store.container {
-                    RootView()
-                        .background { TrainingSummaryPublisher() }
-                        .modifier(AwardHost(center: awards))
-                        .environment(awards)
-                        .modelContainer(container)
-                        .task {
-                            await NotificationManager.shared.requestPermission()
-                            NotificationManager.shared.reapplyReminderIfNeeded()
-                            NotificationManager.shared.scheduleInactivityReminder(
-                                afterDays: NotificationManager.shared.inactivityReminderDays
-                            )
-                        }
-                } else if let message = store.failure {
-                    ContentUnavailableView {
-                        Label("Workout history unavailable", systemImage: "externaldrive.badge.exclamationmark")
-                    } description: {
-                        Text(message)
-                    } actions: {
-                        Button("Try Again") { Task { await store.open() } }
-                            .buttonStyle(.borderedProminent)
+            #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("-exchangeUITests") {
+                NavigationStack {
+                    if ProcessInfo.processInfo.arguments.contains("-healthReviewUITest") {
+                        HealthPreferences()
+                    } else {
+                        ExchangeHome()
                     }
-                } else {
-                    VStack(spacing: 20) {
-                        Image(systemName: "dumbbell.fill")
-                            .font(.system(size: 48))
-                            .foregroundStyle(.indigo)
-                            .accessibilityHidden(true)
-                        Text(verbatim: "FitSync")
-                            .font(.largeTitle.bold())
-                        ProgressView("Loading workouts…")
-                            .controlSize(.large)
-                            .tint(.indigo)
-                            .foregroundStyle(.secondary)
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(Color(.systemBackground))
-                    .task { await store.open() }
                 }
+                    .modelContainer(for: [WorkoutPlan.self, Exercise.self, WorkoutTemplate.self, WorkoutSession.self, PersonalRecord.self], inMemory: true)
+            } else {
+                appContent
             }
-            .preferredColorScheme(settings.appTheme.colorScheme)
+            #else
+            appContent
+            #endif
         }
+    }
+
+    private var appContent: some View {
+        Group {
+            if let container = store.container {
+                Group {
+                    if let setup = store.setup {
+                        NavigationStack {
+                            FitnessProfileEditor(profile: setup.profile ?? FitnessProfile(), setup: setup) {
+                                store.setup = nil
+                            }
+                        }
+                    } else {
+                        RootView()
+                    }
+                }
+                    .background { TrainingSummaryPublisher() }
+                    .modifier(AwardHost(center: awards))
+                    .environment(awards)
+                    .modelContainer(container)
+                    .task {
+                        await NotificationManager.shared.checkAuthorizationStatus()
+                        guard NotificationManager.shared.isAuthorized else { return }
+                        NotificationManager.shared.reapplyReminderIfNeeded()
+                        NotificationManager.shared.scheduleInactivityReminder(
+                            afterDays: NotificationManager.shared.inactivityReminderDays
+                        )
+                    }
+            } else if let message = store.failure {
+                ContentUnavailableView {
+                    Label("Workout history unavailable", systemImage: "externaldrive.badge.exclamationmark")
+                } description: {
+                    Text(message)
+                } actions: {
+                    Button("Try Again") { Task { await store.open() } }
+                        .buttonStyle(.borderedProminent)
+                }
+            } else {
+                VStack(spacing: 20) {
+                    Image(systemName: "dumbbell.fill")
+                        .font(.system(size: 48))
+                        .foregroundStyle(.indigo)
+                        .accessibilityHidden(true)
+                    Text(verbatim: "FitSync")
+                        .font(.largeTitle.bold())
+                    ProgressView("Loading workouts…")
+                        .controlSize(.large)
+                        .tint(.indigo)
+                        .foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Color(.systemBackground))
+                .task { await store.open() }
+            }
+        }
+        .preferredColorScheme(settings.appTheme.colorScheme)
     }
 }
 
@@ -61,6 +95,7 @@ struct FitSyncApp: App {
 @Observable
 private final class WorkoutStore {
     private(set) var container: ModelContainer?
+    var setup: SetupProgress?
     private(set) var failure: String?
     private var opening = false
 
@@ -109,11 +144,26 @@ private final class WorkoutStore {
         }
 
         do {
+            // Record first launch before opening the store. Seeding creates data even on a fresh install.
+            let existing = FileManager.default.fileExists(atPath: modelConfiguration.url.path)
+                || FileManager.default.fileExists(atPath: FitnessProfile.file.path)
+                || (UserSettings.allKeys + ["dashboardTrainingDays", "profilePreferredWeekdays", NotificationManager.reminderEnabledKey])
+                    .contains { UserDefaults.standard.object(forKey: $0) != nil }
+            let progress = try SetupProgress.launch(existing: existing)
             // SwiftData performs compatible lightweight migrations at the existing URL.
             let opened = try await Task.detached(priority: .userInitiated) {
                 try ModelContainer(for: schema, configurations: [modelConfiguration])
             }.value
+            if progress != nil {
+                let history = try opened.mainContext.fetchCount(FetchDescriptor<WorkoutSession>())
+                if history > 0 {
+                    try SetupProgress(status: .skipped).persist()
+                } else {
+                    setup = progress
+                }
+            }
             try SeedData.insertIfNeeded(into: opened.mainContext)
+            try BundledLibrary.install(in: opened.mainContext, plansOnly: false)
             container = opened
             await Task.detached(priority: .utility) { backup.commit() }.value
         } catch {

@@ -15,9 +15,12 @@ struct TemplatesView: View {
     @State private var shareItems: [Any] = []
     @State private var showingShare = false
     @State private var searchText = ""
+    @AppStorage("library.favorites") private var favorites = ""
+    @State private var favoritesOnly = false
 
     private var filtered: [WorkoutTemplate] {
-        searchText.isEmpty ? templates : templates.filter {
+        let results = templates.filter { !favoritesOnly || favorites.contains($0.id.uuidString) }
+        return searchText.isEmpty ? results : results.filter {
             $0.title.localizedCaseInsensitiveContains(searchText) ||
             $0.notes.localizedCaseInsensitiveContains(searchText)
         }
@@ -27,6 +30,7 @@ struct TemplatesView: View {
         Group {
             ScrollView {
                 VStack(spacing: 20) {
+                    Toggle("Favorites only", isOn: $favoritesOnly)
                     if templates.isEmpty {
                         emptyState
                     } else if filtered.isEmpty {
@@ -35,10 +39,10 @@ struct TemplatesView: View {
                         templateGrid
                     }
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, Performance.Space.lg)
                 .padding(.bottom, 28)
             }
-            .background(Color(.systemGroupedBackground))
+            .background(Performance.Ink.background)
             .modifier(LibraryDeletionDialog(selection: $deletion))
             .navigationTitle("Templates")
             .navigationBarTitleDisplayMode(.inline)
@@ -57,7 +61,7 @@ struct TemplatesView: View {
                             Label("Import", systemImage: "square.and.arrow.down")
                         }
                     } label: {
-                        Image(systemName: "ellipsis.circle")
+                        Label("Import or export templates", systemImage: "ellipsis.circle").labelStyle(.iconOnly)
                     }
                 }
                 ToolbarItem(placement: .primaryAction) {
@@ -114,7 +118,7 @@ struct TemplatesView: View {
                     .padding(.horizontal, 20)
                     .padding(.vertical, 10)
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(PerformanceButtonStyle(kind: .primary))
         }
         .padding(32)
         .frame(maxWidth: .infinity)
@@ -132,6 +136,7 @@ struct TemplatesView: View {
                     startWorkout(from: template)
                 }
                 .contextMenu {
+                    LibraryFavorite(id: template.id)
                     Button {
                         startWorkout(from: template)
                     } label: {
@@ -154,7 +159,7 @@ struct TemplatesView: View {
         let text = templates.map { t in
             let exercises = t.sortedItems.compactMap { item -> String? in
                 guard let ex = item.exercise else { return nil }
-                return "  - \(ex.name): \(item.defaultSets) sets × \(item.defaultReps) reps"
+                return "  - \(ex.name): \(item.defaultSets) sets × \(item.targetLabel)"
             }.joined(separator: "\n")
             return "📋 \(t.title)\n\(t.notes.isEmpty ? "" : "  Notes: \(t.notes)\n")\(exercises)"
         }.joined(separator: "\n\n")
@@ -176,22 +181,13 @@ struct TemplatesView: View {
             return
         }
         let session = WorkoutSession()
-        session.template = template
         context.insert(session)
-        for item in template.sortedItems {
-            guard let exercise = item.exercise else { continue }
-            let se = SessionExercise(order: item.order)
-            se.session = session
-            se.exercise = exercise
-            context.insert(se)
-            guard item.defaultSets > 0 else { continue }
-            for i in 1...item.defaultSets {
-                let entry = SetEntry(setNumber: i, reps: item.defaultReps, weight: 0)
-                entry.sessionExercise = se
-                context.insert(entry)
-            }
+        TemplateWorkout.populate(session, from: template, in: context)
+        do { try context.save() } catch {
+            context.rollback()
+            startFailed = true
+            return
         }
-        try? context.save()
         existingWorkout = false
         activeSession = session
         navigateToSession = true
@@ -200,19 +196,12 @@ struct TemplatesView: View {
 
 // MARK: - Template Card
 
-extension WorkoutTemplate {
-    var cardTint: Color {
-        let palette: [Color] = [.indigo, .teal, .blue, .purple, .pink]
-        let index = title.utf8.reduce(0) { ($0 + Int($1)) % palette.count }
-        return palette[index]
-    }
-}
-
 private struct TemplateCard: View {
     let template: WorkoutTemplate
     let onStart: () -> Void
 
-    private var tint: Color { template.cardTint }
+    @Environment(\.dynamicTypeSize) private var size
+    private let tint = Performance.Ink.accentText
 
     private var muscleGroups: [String] {
         var seen = Set<String>()
@@ -230,20 +219,25 @@ private struct TemplateCard: View {
         VStack(spacing: 14) {
             NavigationLink(value: template.persistentModelID) {
                 VStack(alignment: .leading, spacing: 12) {
-                    HStack(spacing: 12) {
-                        Image(systemName: "dumbbell.fill")
-                            .font(.title3)
-                            .foregroundStyle(.white)
-                            .frame(width: 46, height: 46)
-                            .background(tint.gradient, in: RoundedRectangle(cornerRadius: 15))
-                            .accessibilityHidden(true)
+                    let layout = size.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: Performance.Space.xs))
+                        : AnyLayout(HStackLayout(spacing: Performance.Space.sm))
+                    layout {
+                        if let exercise = template.sortedItems.first?.exercise {
+                            ExerciseArtwork(exercise: exercise, size: 64)
+                        } else {
+                            Image(systemName: "dumbbell.fill").font(.title2)
+                                .foregroundStyle(tint).accessibilityHidden(true)
+                        }
                         Text(template.title)
                             .font(.title3.bold())
                             .frame(maxWidth: .infinity, alignment: .leading)
-                        Image(systemName: "chevron.right")
-                            .font(.caption.bold())
-                            .foregroundStyle(.tertiary)
-                            .accessibilityHidden(true)
+                        if !size.isAccessibilitySize {
+                            Image(systemName: "chevron.right")
+                                .font(.caption.bold())
+                                .foregroundStyle(Performance.Ink.secondary)
+                                .accessibilityHidden(true)
+                        }
                     }
                     if !template.notes.isEmpty {
                         Text(template.notes)
@@ -265,30 +259,11 @@ private struct TemplateCard: View {
 
             Divider()
 
-            ViewThatFits(in: .horizontal) {
-                HStack {
-                    summary(sets: sets)
-                    Spacer()
-                    startButton
-                }
-                VStack(alignment: .leading, spacing: 12) {
-                    summary(sets: sets)
-                    startButton
-                }
+            summary(sets: sets)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            }
+            startButton
         }
-        .padding(18)
-        .background {
-            RoundedRectangle(cornerRadius: 24)
-                .fill(Color(.secondarySystemGroupedBackground))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 24)
-                        .fill(LinearGradient(colors: [tint.opacity(0.10), .clear],
-                                             startPoint: .topLeading, endPoint: .center))
-                }
-                .shadow(color: .black.opacity(0.05), radius: 8, y: 4)
-        }
+        .performanceCard()
     }
 
     private func summary(sets: Int) -> some View {
@@ -303,14 +278,12 @@ private struct TemplateCard: View {
 
     private var startButton: some View {
         Button(action: onStart) {
-            Label("Start", systemImage: "play.fill")
+            Label("Start Workout", systemImage: "play.fill")
                 .font(.subheadline.bold())
                 .padding(.horizontal, 6)
                 .frame(minHeight: 30)
         }
-        .buttonStyle(.borderedProminent)
-        .buttonBorderShape(.capsule)
-        .tint(tint)
+        .buttonStyle(PerformanceButtonStyle(kind: .primary))
         .accessibilityLabel("Start \(template.title)")
     }
 }
@@ -351,14 +324,12 @@ struct TemplateDetailView: View {
     @State private var startFailed = false
     @State private var navigateToSession = false
 
-    private let cardColors: [Color] = [.blue, .purple, .orange, .green, .cyan, .pink, .indigo]
-    private var accentColor: Color {
-        cardColors[abs(template.title.hashValue) % cardColors.count]
-    }
+    private let accentColor = Performance.Ink.accentText
 
     var body: some View {
         ScrollView {
             VStack(spacing: 20) {
+                LibraryFavorite(id: template.id)
                 // Header card
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(spacing: 12) {
@@ -373,7 +344,7 @@ struct TemplateDetailView: View {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(template.title)
                                 .font(.title3.bold())
-                            Text("\(template.items.count) exercises")
+                            Text(template.items.count == 1 ? LocalizedStringKey("1 exercise") : "\(template.items.count) exercises")
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
                         }
@@ -389,15 +360,10 @@ struct TemplateDetailView: View {
                         Label("Start Workout", systemImage: "play.fill")
                             .font(.subheadline.bold())
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 12)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(accentColor)
-                    .controlSize(.large)
+                    .buttonStyle(PerformanceButtonStyle(kind: .primary))
                 }
-                .padding(16)
-                .background(Color(.secondarySystemGroupedBackground),
-                            in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .performanceCard()
 
                 // Exercises
                 VStack(alignment: .leading, spacing: 12) {
@@ -407,40 +373,26 @@ struct TemplateDetailView: View {
                         Spacer()
                         Text("\(template.items.count)")
                             .font(.caption.bold())
-                            .foregroundStyle(.white)
+                            .foregroundStyle(Performance.Ink.onAccent)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 3)
-                            .background(accentColor, in: Capsule())
+                            .background(Performance.Ink.accent, in: Capsule())
                     }
                     VStack(spacing: 0) {
                         ForEach(Array(template.sortedItems.enumerated()), id: \.element.id) { idx, item in
                             if let ex = item.exercise {
-                                HStack(spacing: 12) {
-                                    Text("\(idx + 1)")
-                                        .font(.caption.bold())
-                                        .foregroundStyle(.white)
-                                        .frame(width: 26, height: 26)
-                                        .background(accentColor.opacity(0.7), in: Circle())
-
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(ex.name)
-                                            .font(.subheadline.bold())
-                                        Text("\(item.defaultSets) sets × \(item.defaultReps) reps")
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
+                                NavigationLink {
+                                    ExerciseDetailView(exercise: ex)
+                                } label: {
+                                    VStack(alignment: .leading, spacing: Performance.Space.xxs) {
+                                        ExerciseRowView(exercise: ex, thumbnailSize: 64)
+                                        Text("\(item.defaultSets) sets × \(item.targetLabel)")
+                                            .font(.subheadline.weight(.medium))
+                                            .foregroundStyle(Performance.Ink.accentText)
                                     }
-                                    Spacer()
-                                    if !ex.primaryMuscle.isEmpty {
-                                        Text(ex.primaryMuscle)
-                                            .font(.caption2.bold())
-                                            .foregroundStyle(accentColor)
-                                            .padding(.horizontal, 7)
-                                            .padding(.vertical, 3)
-                                            .background(accentColor.opacity(0.12), in: Capsule())
-                                    }
+                                    .padding(.vertical, Performance.Space.xs)
                                 }
-                                .padding(.horizontal, 14)
-                                .padding(.vertical, 11)
+                                .buttonStyle(.plain)
                                 ExerciseHistoryCard(exercise: ex, target: item.defaultReps).padding(.horizontal, 14).padding(.bottom, 10)
 
                                 if idx < template.sortedItems.count - 1 {
@@ -450,17 +402,15 @@ struct TemplateDetailView: View {
                         }
                     }
                 }
-                .padding(16)
-                .background(Color(.secondarySystemGroupedBackground),
-                            in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .performanceCard()
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, Performance.Space.lg)
             .padding(.bottom, 28)
         }
-        .background(Color(.systemGroupedBackground))
+        .background(Performance.Ink.background)
         .modifier(LibraryDeletionDialog(selection: $deletion, onSuccess: { dismiss() }))
-        .navigationTitle(template.title)
-        .navigationBarTitleDisplayMode(.large)
+        .navigationTitle("Template")
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button("Edit") { showingEdit = true }
@@ -497,22 +447,13 @@ struct TemplateDetailView: View {
             return
         }
         let session = WorkoutSession()
-        session.template = template
         context.insert(session)
-        for item in template.sortedItems {
-            guard let exercise = item.exercise else { continue }
-            let se = SessionExercise(order: item.order)
-            se.session = session
-            se.exercise = exercise
-            context.insert(se)
-            guard item.defaultSets > 0 else { continue }
-            for i in 1...item.defaultSets {
-                let entry = SetEntry(setNumber: i, reps: item.defaultReps, weight: 0)
-                entry.sessionExercise = se
-                context.insert(entry)
-            }
+        TemplateWorkout.populate(session, from: template, in: context)
+        do { try context.save() } catch {
+            context.rollback()
+            startFailed = true
+            return
         }
-        try? context.save()
         existingWorkout = false
         activeSession = session
         navigateToSession = true
@@ -533,36 +474,33 @@ struct AddEditTemplateView: View {
     @State private var title = ""
     @State private var notes = ""
     @State private var items: [TemplateDraftItem] = []
+    @State private var loaded = false
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var showingAddExercise = false
 
     private var isEditing: Bool { template != nil }
-    private var isValid: Bool { !title.trimmingCharacters(in: .whitespaces).isEmpty }
+    private var isValid: Bool { !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     var body: some View {
         NavigationStack {
             Form {
                 Section("Template Info") {
-                    TextField("Title (e.g. Push Day)", text: $title)
-                    TextField("Notes (optional)", text: $notes)
+                    TextField("Push Day", text: $title, axis: .vertical).performanceInput("Title")
+                    TextField("Optional", text: $notes, axis: .vertical).performanceInput("Notes")
                 }
 
                 Section("Exercises") {
                     ForEach($items) { $item in
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(item.exercise?.name ?? "Unknown").font(.body)
-                                HStack {
-                                    Text("Sets:")
-                                    TextField("3", value: $item.defaultSets, format: .number)
-                                        .keyboardType(.numberPad)
-                                        .frame(width: 36)
-                                    Text("Reps:")
-                                    TextField("10", value: $item.defaultReps, format: .number)
-                                        .keyboardType(.numberPad)
-                                        .frame(width: 36)
-                                }
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                        VStack(alignment: .leading, spacing: Performance.Space.sm) {
+                            Text(item.exercise?.name ?? String(localized: "Unknown")).font(.headline)
+                            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout()) : AnyLayout(HStackLayout())
+                            layout {
+                                TextField("3", value: $item.defaultSets, format: .number)
+                                    .keyboardType(.numberPad).performanceInput("Sets")
+                                TextField("10", value: $item.defaultReps, format: .number)
+                                    .keyboardType(.numberPad).performanceInput(item.timed ? "Seconds" : "Reps")
+                                TextField("60", value: $item.rest, format: .number)
+                                    .keyboardType(.numberPad).performanceInput("Rest (s)")
                             }
                         }
                     }
@@ -576,6 +514,7 @@ struct AddEditTemplateView: View {
                     }
                 }
             }
+            .performanceList()
             .navigationTitle(isEditing ? "Edit Template" : "New Template")
             .navigationBarTitleDisplayMode(.inline)
             .environment(\.editMode, .constant(.active))
@@ -590,10 +529,14 @@ struct AddEditTemplateView: View {
             .alert("Couldn’t save the template. Please try again.", isPresented: $saveFailed) {
                 Button("OK", role: .cancel) {}
             }
-            .onAppear { populateFields() }
+            .onAppear {
+                guard !loaded else { return }
+                loaded = true
+                populateFields()
+            }
             .sheet(isPresented: $showingAddExercise) {
                 ExercisePickerSheet { exercise in
-                    items.append(TemplateDraftItem(exercise: exercise, defaultSets: 3, defaultReps: 10))
+                    items.append(TemplateDraftItem(exercise: exercise, defaultSets: 3, defaultReps: exercise.isCardio ? 60 : 10, timed: exercise.isCardio, perSide: BundledLibrary.movements[exercise.id]?.unit == "side"))
                     showingAddExercise = false
                 }
             }
@@ -602,16 +545,20 @@ struct AddEditTemplateView: View {
 
     private func populateFields() {
         guard let t = template else { return }
-        title = t.title
+        title = BundledLibrary.sessions[t.id] == nil ? t.title : t.title + " (Personal)"
         notes = t.notes
         items = t.sortedItems.map { item in
-            TemplateDraftItem(exercise: item.exercise, defaultSets: item.defaultSets, defaultReps: item.defaultReps)
+            TemplateDraftItem(exercise: item.exercise, defaultSets: item.defaultSets, defaultReps: item.targetSeconds ?? item.defaultReps, timed: item.targetSeconds != nil, perSide: item.perSide == true, rest: item.restSeconds ?? 60)
         }
     }
 
     private func save() {
-        let trimmed = title.trimmingCharacters(in: .whitespaces)
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !submitting, !trimmed.isEmpty else { return }
+        guard !items.isEmpty, items.allSatisfy({ (1...100).contains($0.defaultSets) && (1...($0.timed ? 43200 : 1000)).contains($0.defaultReps) && (0...7200).contains($0.rest) }) else {
+            saveFailed = true
+            return
+        }
         submitting = true
         do {
             try LibraryWrite.save(in: context) { applyChanges(title: trimmed) }
@@ -624,19 +571,22 @@ struct AddEditTemplateView: View {
 
     private func applyChanges(title trimmed: String) {
         let t: WorkoutTemplate
-        if let existing = template {
+        if let existing = template, BundledLibrary.sessions[existing.id] == nil {
             t = existing
             t.title = trimmed
-            t.notes = notes.trimmingCharacters(in: .whitespaces)
+            t.notes = notes.trimmingCharacters(in: .whitespacesAndNewlines)
             for item in t.items { context.delete(item) }
         } else {
-            t = WorkoutTemplate(title: trimmed, notes: notes.trimmingCharacters(in: .whitespaces))
+            t = WorkoutTemplate(title: trimmed, notes: notes.trimmingCharacters(in: .whitespacesAndNewlines))
             context.insert(t)
         }
 
         for (index, draft) in items.enumerated() {
             guard let exercise = draft.exercise else { continue }
-            let item = TemplateItem(order: index, defaultSets: draft.defaultSets, defaultReps: draft.defaultReps)
+            let item = TemplateItem(order: index, defaultSets: draft.defaultSets, defaultReps: draft.timed ? 0 : draft.defaultReps)
+            item.targetSeconds = draft.timed ? draft.defaultReps : nil
+            item.restSeconds = draft.rest
+            item.perSide = draft.perSide
             item.template = t
             item.exercise = exercise
             context.insert(item)
@@ -651,6 +601,9 @@ private struct TemplateDraftItem: Identifiable {
     var exercise: Exercise?
     var defaultSets: Int
     var defaultReps: Int
+    var timed = false
+    var perSide = false
+    var rest = 60
 }
 
 // MARK: – Exercise picker sheet
@@ -658,28 +611,28 @@ private struct TemplateDraftItem: Identifiable {
 private struct ExercisePickerSheet: View {
     @Query(sort: \Exercise.name) private var exercises: [Exercise]
     let onSelect: (Exercise) -> Void
-    @State private var search = ""
+    @State private var filter = ExerciseFilter()
     @Environment(\.dismiss) private var dismiss
-
-    private var filtered: [Exercise] {
-        search.isEmpty ? exercises : exercises.filter {
-            $0.name.localizedCaseInsensitiveContains(search)
-        }
-    }
 
     var body: some View {
         NavigationStack {
-            List(filtered) { ex in
-                Button {
-                    onSelect(ex)
-                } label: {
-                    ExerciseRowView(exercise: ex)
-                        .contentShape(Rectangle())
+            List {
+                ExerciseFilters(exercises: exercises, filter: $filter)
+                let results = exercises.filter(filter.matches)
+                if results.isEmpty {
+                    Button("Clear search and filters") { filter = ExerciseFilter() }
                 }
-                .buttonStyle(.plain)
+                ForEach(results) { ex in
+                    Button {
+                        onSelect(ex)
+                    } label: {
+                        ExerciseRowView(exercise: ex, thumbnailSize: 64)
+                    }
+                    .buttonStyle(.plain)
+                }
             }
-            .listStyle(.insetGrouped)
-            .searchable(text: $search)
+            .performanceList()
+            .searchable(text: $filter.query, prompt: "Name, muscle or equipment")
             .navigationTitle("Add Exercise")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

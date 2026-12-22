@@ -7,6 +7,15 @@ final class TemplateItem {
     var order: Int
     var defaultSets: Int
     var defaultReps: Int
+    var targetSeconds: Int?
+    var restSeconds: Int?
+    var perSide: Bool?
+
+    var targetLabel: String {
+        if let targetSeconds { return "\(targetSeconds) sec" }
+        if exercise?.isCardio == true { return String(localized: "Legacy target \(defaultReps) · confirm unit") }
+        return perSide == true ? "\(defaultReps) each side" : "\(defaultReps) reps"
+    }
 
     var template: WorkoutTemplate?
     var exercise: Exercise?

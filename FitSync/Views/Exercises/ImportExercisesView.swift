@@ -99,61 +99,48 @@ struct ImportExercisesView: View {
     }
 
     private func importJSON(_ text: String) {
-        guard let data = text.data(using: .utf8) else {
-            resultMessage = "Could not read input."; return
-        }
         do {
-            let items = try JSONDecoder().decode([ExerciseJSON].self, from: data)
-            let existing = (try? context.fetch(FetchDescriptor<Exercise>())) ?? []
-            let byName = Dictionary(uniqueKeysWithValues: existing.map { ($0.name.lowercased(), $0) })
-            var count = 0
-            for item in items {
-                let key = item.name.lowercased()
-                guard byName[key] == nil else { continue } // skip duplicates
-                let ex = Exercise(
-                    name: item.name,
-                    primaryMuscle: item.muscle ?? item.primaryMuscle ?? "",
-                    equipment: item.equipment ?? "",
-                    instructions: item.instructions ?? "",
-                    isUserCreated: true
-                )
-                context.insert(ex)
-                count += 1
-            }
-            try? context.save()
-            importedCount = count
-            resultMessage = count > 0 ? "Imported \(count) exercise(s) successfully." : "No new exercises to import (all already exist)."
-            if count > 0 { DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { dismiss() } }
+            let items = try JSONDecoder().decode([ExerciseJSON].self, from: Data(text.utf8))
+            try insert(items)
         } catch {
-            resultMessage = "JSON parse error: \(error.localizedDescription)"
+            resultMessage = error.localizedDescription
         }
     }
 
     private func importPlainText(_ text: String) {
-        let lines = text.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-        let existing = (try? context.fetch(FetchDescriptor<Exercise>())) ?? []
-        let byName = Dictionary(uniqueKeysWithValues: existing.map { ($0.name.lowercased(), $0) })
-        var count = 0
-        for line in lines {
+        let items = text.split(whereSeparator: \.isNewline).compactMap { line -> ExerciseJSON? in
             let parts = line.components(separatedBy: ",").map { $0.trimmingCharacters(in: .whitespaces) }
-            let name = parts.first ?? ""
-            guard !name.isEmpty, byName[name.lowercased()] == nil else { continue }
-            let muscle = parts.count > 1 ? parts[1] : ""
-            let equipment = parts.count > 2 ? parts[2] : ""
-            let instructions = parts.count > 3 ? parts[3...].joined(separator: ",") : ""
-            let ex = Exercise(
-                name: name,
-                primaryMuscle: muscle,
-                equipment: equipment,
-                instructions: instructions,
-                isUserCreated: true
-            )
-            context.insert(ex)
+            guard let name = parts.first, !name.isEmpty else { return nil }
+            return ExerciseJSON(name: name, muscle: parts.dropFirst().first, equipment: parts.dropFirst(2).first,
+                                instructions: parts.dropFirst(3).joined(separator: ","))
+        }
+        do { try insert(items) } catch { resultMessage = error.localizedDescription }
+    }
+
+    private func insert(_ items: [ExerciseJSON]) throws {
+        let store = ModelContext(context.container)
+        store.autosaveEnabled = false
+        let existing = try store.fetch(FetchDescriptor<Exercise>())
+        var groups = Dictionary(grouping: existing.filter { $0.redirectID == nil }) { ExerciseRegistry.key($0.name) }
+        var count = 0
+        for item in items {
+            let key = ExerciseRegistry.key(item.name)
+            guard !key.isEmpty, item.name.count <= 160 else { throw ExchangeError("Invalid exercise name.") }
+            if let matches = groups[key] {
+                guard matches.count == 1, let match = matches.first,
+                      ExerciseRegistry.compatibleEquipment(item.equipment ?? "", with: match.equipment) else {
+                    throw ExchangeError("Review the equipment or give \(item.name) a distinct variation name before importing.")
+                }
+                continue
+            }
+            let exercise = Exercise(name: item.name, primaryMuscle: item.muscle ?? item.primaryMuscle ?? "",
+                                    equipment: item.equipment ?? "", instructions: item.instructions ?? "", isUserCreated: true)
+            store.insert(exercise)
+            groups[key] = [exercise]
             count += 1
         }
-        try? context.save()
+        try store.save()
         importedCount = count
-        resultMessage = count > 0 ? "Imported \(count) exercise(s) successfully." : "No new exercises to import (all already exist or format invalid)."
-        if count > 0 { DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { dismiss() } }
+        resultMessage = count > 0 ? String(localized: "Imported \(count) exercises.") : String(localized: "No new exercises to import.")
     }
 }

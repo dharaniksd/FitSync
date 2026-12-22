@@ -27,6 +27,13 @@ private struct AnimationConfig {
     let animation: (CGFloat) -> AnyView
 
     static func config(for exercise: Exercise) -> AnimationConfig {
+        if BundledLibrary.movements[exercise.id] != nil {
+            return AnimationConfig(background: AnyShapeStyle(Color.secondary.opacity(0.1))) { size in
+                AnyView(Image(systemName: "figure.strengthtraining.functional")
+                    .font(.system(size: size * 0.45)).foregroundStyle(.secondary)
+                    .accessibilityLabel("Demonstration unavailable"))
+            }
+        }
         let muscle = exercise.primaryMuscle.lowercased()
         let isCardio = exercise.isCardio
 

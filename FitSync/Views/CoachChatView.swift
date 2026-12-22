@@ -19,14 +19,15 @@ struct CoachChatLink: View {
                     Label("Ask your coach", systemImage: "bubble.left.and.bubble.right")
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(PerformanceButtonStyle(kind: .secondary))
                 .sheet(isPresented: $showingChat) {
                     CoachChatView(report: report, sessions: sessions, unit: unit)
                 }
             } else {
-                Text("Chat needs Apple Intelligence and a supported language. Your workout report is still available.")
+                Label("Chat needs Apple Intelligence and a supported language. Your workout report is still available.", systemImage: "bubble.left")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Performance.Ink.secondary)
+                    .performanceCard()
             }
         }
         .onChange(of: phase, initial: true) {
@@ -136,8 +137,10 @@ private struct CoachChatView: View {
                         Text("On-device chat uses your workout report. Answers can be wrong. Drafts won’t change your saved workouts. Closing clears the chat.")
                             .font(.footnote).foregroundStyle(.secondary)
                         if turns.isEmpty {
-                            Button("Explain my recovery score") {
-                                send(String(localized: "Explain my recovery score."))
+                            if report.recoveryScore != nil && !sessions.isEmpty {
+                                Button("Explain my recovery score") {
+                                    send(String(localized: "Explain my recovery score."))
+                                }
                             }
                             Button("Review my progress") {
                                 send(String(localized: "How has my training changed recently?"))
@@ -152,8 +155,8 @@ private struct CoachChatView: View {
                             }
                         }
                         ForEach(turns) { turn in
-                            Text(turn.question).bold()
-                            Text(turn.answer).textSelection(.enabled)
+                            Text(turn.question).bold().foregroundStyle(Performance.Ink.coach)
+                            Text(turn.answer).textSelection(.enabled).performanceCard()
                             if !turn.plan.isEmpty {
                                 Text("Workout draft").font(.headline)
                                 ForEach(turn.plan) { item in
@@ -167,32 +170,37 @@ private struct CoachChatView: View {
                         }
                         if let pending {
                             Text(pending).bold()
-                            ProgressView("Preparing your answer…")
+                            PerformanceState(kind: .loading, title: "Preparing your answer…")
                         }
                         if failed {
-                            Text("Couldn’t answer that question. Check Apple Intelligence or try a shorter question. Your report is still available.")
-                                .foregroundStyle(.secondary)
+                            PerformanceState(kind: .failure, title: "Couldn’t answer that question",
+                                detail: Text("Check Apple Intelligence or shorten your question. Your report is still available."))
+                                .performanceCard()
                         }
                         Color.clear.frame(height: 1).id("end")
                     }
+                    .buttonStyle(PerformanceButtonStyle(kind: .secondary))
                     .disabled(pending != nil)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding()
                 }
+                .scrollDismissesKeyboard(.interactively)
+                .background(Performance.Ink.background)
                 .onChange(of: pending) { proxy.scrollTo("end", anchor: .bottom) }
             }
             .safeAreaInset(edge: .bottom) {
                 HStack {
                     TextField("Ask about your workouts", text: $draft, axis: .vertical)
                         .lineLimit(1...4)
-                        .textFieldStyle(.roundedBorder)
+                        .performanceInput("Your question", symbol: "bubble.left")
                         .disabled(pending != nil)
                         .onChange(of: draft) { draft = String(draft.prefix(500)) }
                     Button("Send", systemImage: "arrow.up.circle.fill") { send(draft) }
-                        .labelStyle(.iconOnly).font(.title)
+                        .labelStyle(.iconOnly).font(.title2)
+                        .buttonStyle(PerformanceButtonStyle(kind: .icon))
                         .disabled(pending != nil || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
-                .padding().background(.bar)
+                .padding().background(Performance.Ink.surface)
             }
             .navigationTitle("Ask your coach")
             .navigationBarTitleDisplayMode(.inline)

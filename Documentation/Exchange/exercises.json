@@ -1,0 +1,20 @@
+{
+  "format": "FitSync",
+  "version": 1,
+  "type": "exercises",
+  "units": "kg",
+  "payload": {
+    "exercises": [
+      {
+        "name": "Café Press",
+        "type": "strength",
+        "muscle": "Chest",
+        "equipment": "Dumbbell"
+      },
+      {
+        "name": "Trail Jog",
+        "type": "cardio"
+      }
+    ]
+  }
+}

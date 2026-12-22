@@ -42,6 +42,7 @@ enum MuscleGroup: String, CaseIterable {
         if m.contains("hamstring")                         { return [.hamstrings] }
         if m.contains("glute")                             { return [.glutes] }
         if m.contains("calf") || m.contains("calve")       { return [.calves] }
+        if m.contains("oblique") { return [.obliques] }
         if m.contains("core") || m.contains("ab")          { return [.abs, .obliques] }
         if m.contains("hip")                               { return [.hipFlexors, .glutes] }
         if m.contains("full") || m.contains("cardio") || m.contains("plyometric") { return [.cardio] }
@@ -62,6 +63,11 @@ enum MuscleGroup: String, CaseIterable {
 // MARK: - Gender / Side Enums
 
 enum BodyGender: String, CaseIterable {
+    // Neutral has no anatomical asset. Keep the existing switchable diagram default.
+    static var profileChoice: Self {
+        UserSettings.shared.profile?.appearance == .female ? .female : .male
+    }
+
     case male   = "Male"
     case female = "Female"
 }
@@ -221,7 +227,7 @@ struct MuscleFigure: View {
 struct AnimatedMuscleMapView: View {
     let exercise: Exercise
 
-    @State private var gender: BodyGender = .male
+    @State private var gender = BodyGender.profileChoice
     @State private var side: BodySide     = .front
 
     private var targets: [MuscleGroup] {
@@ -266,7 +272,7 @@ struct AnimatedMuscleMapView: View {
 
             // ── Pickers ───────────────────────────────────────
             HStack(spacing: 10) {
-                Picker("Gender", selection: $gender) {
+                Picker("Body diagram", selection: $gender) {
                     ForEach(BodyGender.allCases, id: \.self) { g in
                         Label(g.rawValue,
                               systemImage: g == .male ? "person" : "person.fill")

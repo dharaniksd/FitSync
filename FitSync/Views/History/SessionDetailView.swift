@@ -16,6 +16,26 @@ struct SessionDetailView: View {
 
     var body: some View {
         List {
+            Section {
+                VStack(alignment: .leading, spacing: Performance.Space.xs) {
+                    Text(session.displayName(planDays: planDays)).font(Performance.TypeStyle.section)
+                    Label("\(session.sessionExercises.count) exercises · \(session.sessionExercises.reduce(0) { $0 + $1.sets.count }) sets", systemImage: "dumbbell.fill")
+                        .foregroundStyle(Performance.Ink.analytics)
+                }.performanceCard()
+            }.listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+            if let source = session.healthSource {
+                Section("Apple Health") {
+                    Text(source)
+                    if let kcal = session.measuredKcal { Text("Active energy \(kcal.formatted()) kcal") }
+                    if let bpm = session.averageBPM { Text("Average heart rate \(bpm.formatted()) bpm") }
+                    if let meters = session.measuredMeters, meters > 0 {
+                        let miles = settings.distanceUnit == .miles
+                        let distance = meters / (miles ? 1609.344 : 1000)
+                        Text("\(distance.formatted(.number.precision(.fractionLength(2)))) \(miles ? "mi" : "km")")
+                        Text("Pace \(Duration.seconds(session.duration / distance).formatted(.time(pattern: .minuteSecond))) / \(miles ? "mi" : "km")")
+                    }
+                }
+            }
             // Edit window banner
             if session.isEditable, let remaining = session.editTimeRemaining {
                 Section {
@@ -33,8 +53,8 @@ struct SessionDetailView: View {
                         Button("Edit") {
                             showingEditSheet = true
                         }
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.small)
+                        .buttonStyle(.bordered)
+                        .controlSize(.regular)
                     }
                 }
             }
@@ -58,7 +78,7 @@ struct SessionDetailView: View {
                     }
                 }
                 // Calories
-                if session.estimatedCaloriesBurned > 0 {
+                if session.measuredKcal == nil && session.estimatedCaloriesBurned > 0 {
                     LabeledContent {
                         HStack(spacing: 4) {
                             Image(systemName: "flame.fill")
@@ -69,7 +89,7 @@ struct SessionDetailView: View {
                                 .foregroundStyle(.orange)
                         }
                     } label: {
-                        Label("Calories Burned", systemImage: "flame.fill")
+                        Label("Estimated calories", systemImage: "flame.fill")
                             .foregroundStyle(.orange)
                     }
                 }
@@ -79,45 +99,25 @@ struct SessionDetailView: View {
             }
 
             ForEach(session.sortedExercises) { se in
-                let isCardio = se.exercise?.isCardio ?? false
+                let isCardio = se.usesDuration
                 Section {
                     if se.sortedSets.isEmpty {
                         Text("No sets logged")
                             .foregroundStyle(.secondary)
                             .font(.subheadline)
                     } else {
-                        // Header row
-                        HStack {
-                            Text("Set").frame(width: 40, alignment: .leading)
-                            Spacer()
-                            if isCardio {
-                                Text("Duration").frame(width: 80, alignment: .trailing)
-                                Text("Level").frame(width: 55, alignment: .trailing)
-                            } else {
-                                Text("Weight").frame(width: 70, alignment: .trailing)
-                                Text("Reps").frame(width: 50, alignment: .trailing)
-                            }
-                        }
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-
                         ForEach(se.sortedSets) { entry in
-                            HStack {
-                                Text("\(entry.setNumber)").frame(width: 40, alignment: .leading)
-                                Spacer()
+                            LabeledContent("Set \(entry.setNumber)") {
                                 if isCardio {
-                                    Text(formatDuration(entry.durationSeconds))
-                                        .frame(width: 80, alignment: .trailing)
-                                    Text("Lvl \(entry.cardioLevel)")
-                                        .frame(width: 55, alignment: .trailing)
+                                    if let meters = entry.distanceMeters { Text("\(meters) m") }
+                                    Text("\(formatDuration(entry.durationSeconds)) · Level \(entry.cardioLevel)")
                                 } else {
-                                    Text(String(format: "%.1f %@", WeightUnit.kg.convert(entry.weight, to: settings.weightUnit), settings.weightUnit.rawValue))
-                                        .frame(width: 70, alignment: .trailing)
-                                    Text("\(entry.reps) reps")
-                                        .frame(width: 70, alignment: .trailing)
+                                    let weight = WeightUnit.kg.convert(entry.weight, to: settings.weightUnit)
+                                    Text("\(weight, format: .number.precision(.fractionLength(0...2))) \(settings.weightUnit.rawValue) × \(entry.reps) reps")
                                 }
                             }
-                            .font(.subheadline)
+                            .monospacedDigit()
+                            .accessibilityElement(children: .combine)
                         }
                     }
                 } header: {
@@ -134,7 +134,8 @@ struct SessionDetailView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .navigationTitle(session.displayName(planDays: planDays))
+        .performanceList()
+        .navigationTitle("Workout details")
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
             if session.isEditable {

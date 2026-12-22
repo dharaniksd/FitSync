@@ -19,75 +19,64 @@ struct WorkoutAIAnalysisView: View {
     }
 
     private func refresh() async {
-        await vm.runAnalysis(sessions: sessions, settings: settings, library: library, goal: goal)
+        await vm.runAnalysis(sessions: history, settings: settings, library: library, goal: goal)
     }
     @Query(filter: #Predicate<WorkoutSession> { $0.isFinished }, sort: \WorkoutSession.date, order: .reverse) private var sessions: [WorkoutSession]
     @State private var vm = WorkoutAnalysisViewModel()
     @State private var settings = UserSettings.shared
     @State private var showSummarySheet = false
     @State private var selectedSuggestion: WorkoutSuggestion?
+    @State private var reloadFailed = false
+
+    private var history: [WorkoutSession] {
+        sessions.filter { $0.date <= .now }
+    }
 
     var body: some View {
         ScrollView {
-            LazyVStack(spacing: 20) {
-                if vm.isLoading {
-                    loadingView
+            LazyVStack(alignment: .leading, spacing: Performance.Space.lg) {
+                if vm.isLoading || (vm.report == nil && vm.errorMessage == nil) {
+                    PerformanceState(kind: .loading, title: "Reviewing your training…").performanceCard()
+                } else if let error = vm.errorMessage {
+                    PerformanceState(kind: .failure, title: "Couldn’t prepare your report", detail: Text(error),
+                                     actionTitle: "Try again", action: { Task { await refresh() } }).performanceCard()
                 } else if let report = vm.report {
-                    if let focus = report.suggestions.first {
-                        VStack(alignment: .leading, spacing: 12) {
-                            Label("Today’s focus", systemImage: "scope")
-                                .font(.headline).foregroundStyle(.indigo)
-                            Text(focus.title).font(.title2.bold())
-                            Text(focus.body).font(.subheadline)
-                            if let profile = settings.profile {
-                                NavigationLink {
-                                    FitnessProfileEditor(profile: profile)
-                                } label: {
-                                    Label("Profile and check-in", systemImage: "slider.horizontal.3")
-                                }
-                                .font(.subheadline.bold())
-                            }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding()
-                        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+                    focusCard(report)
+                    if let deload = report.deloadRecommendation, deload.shouldDeload, !history.isEmpty {
+                        DeloadRecommendationCard(deload: deload)
                     }
                     if #available(iOS 26.0, *) {
-                        CoachChatLink(report: report, sessions: sessions, unit: settings.weightUnit)
+                        CoachChatLink(report: report, sessions: history, unit: settings.weightUnit)
                             .id(report.generatedAt)
-                    }
-                    suggestionsSection(report: report)
-                    if sessions.isEmpty {
-                        emptyStateView
                     } else {
-                        scoreCard
-                        CoachActivityCard(sessions: sessions, date: report.generatedAt)
-                        if let recovery = report.recoveryScore {
-                            RecoveryScoreCard(recovery: recovery)
-                        }
-                        if let deload = report.deloadRecommendation, deload.shouldDeload {
-                            DeloadRecommendationCard(deload: deload)
-                        }
-                        insightsSection(report: report)
+                        Label("On-device chat requires iOS 26 and Apple Intelligence. You can still use your training report.", systemImage: "bubble.left")
+                            .font(.footnote).foregroundStyle(Performance.Ink.secondary)
+                    }
+                    if report.suggestions.count > 1 { suggestionsSection(report: report) }
+                    if history.isEmpty {
+                        PerformanceState(kind: .empty(symbol: "dumbbell"), title: "Build your training history",
+                            detail: Text("Complete a workout in Train to unlock activity trends and recovery insights."))
+                            .performanceCard()
+                    } else {
+                        if !report.insights.isEmpty { scoreCard }
+                        CoachActivityCard(sessions: history, date: report.generatedAt)
+                        if let recovery = report.recoveryScore { RecoveryScoreCard(recovery: recovery) }
+                        if !report.insights.isEmpty { insightsSection(report: report) }
                         summaryCard(report: report)
                     }
-                } else {
-                    emptyStateView
                 }
             }
-            .padding()
+            .padding(.vertical, Performance.Space.md)
         }
-        .background(Color(.systemGroupedBackground))
+        .performanceScreen()
         .navigationTitle("AI Coach")
         .navigationBarTitleDisplayMode(.large)
+        .refreshable { await refresh() }
         .toolbar {
-            ToolbarItem(placement: .navigationBarTrailing) {
-                Button {
+            ToolbarItem(placement: .primaryAction) {
+                Button("Refresh report", systemImage: "arrow.clockwise") {
                     Task { await refresh() }
-                } label: {
-                    Label("Analyse", systemImage: "arrow.clockwise")
-                }
-                .disabled(vm.isLoading || sessions.isEmpty)
+                }.disabled(vm.isLoading)
             }
         }
         .task(id: Inputs(sessions: sessions.map(\.id), library: library.map(\.id),
@@ -97,126 +86,74 @@ struct WorkoutAIAnalysisView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { day = Calendar.current.startOfDay(for: .now) }
         }
+        .task {
+            for await _ in NotificationCenter.default.notifications(named: .NSCalendarDayChanged) {
+                day = Calendar.current.startOfDay(for: .now)
+            }
+        }
         .sheet(isPresented: $showSummarySheet) {
             WritingToolsSummarySheet(vm: vm)
         }
         .sheet(item: $selectedSuggestion) { suggestion in
-            SuggestionDetailSheet(suggestion: suggestion)
+            SuggestionDetailSheet(suggestion: suggestion, exercise: Self.match(suggestion, in: library))
         }
     }
 
-    // MARK: - Loading
-
-    private var loadingView: some View {
-        VStack(spacing: 16) {
-            ProgressView()
-                .scaleEffect(1.4)
-            Text("AI Coach is analysing your workouts…")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(40)
+    // The recommendation engine returns names. Never guess when custom names collide.
+    static func match(_ suggestion: WorkoutSuggestion, in library: [Exercise]) -> Exercise? {
+        guard suggestion.tag == "Exercise options" else { return nil }
+        let matches = library.filter { $0.name == suggestion.title }
+        return matches.count == 1 ? matches.first : nil
     }
 
-    // MARK: - Empty State
-
-    private var emptyStateView: some View {
-        VStack(spacing: 18) {
-            Image(systemName: "brain.head.profile")
-                .font(.system(size: 60))
-                .foregroundStyle(.purple.gradient)
-
-            Text("AI Coach")
-                .font(.title2.bold())
-
-            Text("Complete a workout to see your training insights and suggestions here.")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-        }
-        .padding(32)
+    private func focusCard(_ report: AIAnalysisReport) -> some View {
+        VStack(alignment: .leading, spacing: Performance.Space.sm) {
+            Label("Today’s focus", systemImage: "scope")
+                .font(.headline).foregroundStyle(Performance.Ink.coach)
+            if let focus = report.suggestions.first {
+                Text(focus.title).font(Performance.TypeStyle.section).accessibilityAddTraits(.isHeader)
+                Text(focus.body).fixedSize(horizontal: false, vertical: true)
+            }
+            if let profile = settings.profile {
+                let checked = profile.checkInDate.map { Calendar.current.isDateInToday($0) } == true
+                NavigationLink {
+                    FitnessProfileEditor(profile: profile, checkInFirst: true)
+                } label: {
+                    Label(checked ? "Review today’s check-in" : "Check in for today",
+                          systemImage: checked ? "checkmark.circle" : "slider.horizontal.3")
+                }
+                .buttonStyle(PerformanceButtonStyle(kind: .primary))
+                Text("Sleep and energy are optional. Your profile also controls training goals and equipment.")
+                    .font(.footnote).foregroundStyle(Performance.Ink.secondary)
+            } else {
+                Button("Reload fitness profile", systemImage: "arrow.clockwise") {
+                    settings.reloadProfile()
+                    if settings.profile == nil { reloadFailed = true }
+                }
+                .buttonStyle(PerformanceButtonStyle(kind: .secondary))
+                .alert("Profile still unavailable", isPresented: $reloadFailed) {
+                    Button("OK") {}
+                } message: { Text("Unlock your device and try again. Your saved profile has not been replaced.") }
+            }
+            Label("Updated \(report.generatedAt, style: .time) · Local analysis", systemImage: "lock")
+                .font(.footnote).foregroundStyle(Performance.Ink.secondary)
+        }.performanceCard()
     }
-
-    // MARK: - Score Card
 
     private var scoreCard: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 20) {
-                // Circular score
-                ZStack {
-                    Circle()
-                        .stroke(
-                            scoreSwiftUIColor.opacity(0.2),
-                            lineWidth: 10
-                        )
-                    Circle()
-                        .trim(from: 0, to: CGFloat(vm.overallScore) / 100.0)
-                        .stroke(
-                            scoreSwiftUIColor.gradient,
-                            style: StrokeStyle(lineWidth: 10, lineCap: .round)
-                        )
-                        .rotationEffect(.degrees(-90))
-                        .animation(.easeInOut(duration: 0.8), value: vm.overallScore)
-
-                    VStack(spacing: 2) {
-                        Text("\(vm.overallScore)")
-                            .font(.system(size: 28, weight: .black, design: .rounded))
-                            .foregroundStyle(scoreSwiftUIColor)
-                        Text("/100")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .frame(width: 90, height: 90)
-
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack {
-                        Text("Training Score")
-                            .font(.headline)
-                        Spacer()
-                        Image(systemName: "brain.head.profile")
-                            .foregroundStyle(.purple)
-                    }
-                    Text(vm.scoreLabel)
-                        .font(.title2.bold())
-                        .foregroundStyle(scoreSwiftUIColor)
-
-                    if let report = vm.report {
-                        Text("Based on \(report.insights.count) insights • Updated \(report.generatedAt.formatted(.relative(presentation: .named)))")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-            }
+        VStack(alignment: .leading, spacing: Performance.Space.sm) {
+            Label("Training score", systemImage: "chart.bar.fill").font(.headline)
+            Text("\(vm.overallScore)/100 · \(vm.scoreLabel)").font(Performance.TypeStyle.statistic)
+            ProgressView(value: Double(vm.overallScore), total: 100)
+                .tint(Performance.Ink.coach).accessibilityLabel("Training score")
+            Text("Based on \(vm.report?.insights.count ?? 0) training insights.")
+                .font(.subheadline).foregroundStyle(Performance.Ink.secondary)
             if let action = vm.report?.insights.first(where: { $0.severity == .warning && $0.actionable != nil })?.actionable {
                 Divider()
-                Label("Next step", systemImage: "scope")
-                    .font(.subheadline.bold())
-                    .foregroundStyle(.purple)
-                Text(action).font(.subheadline)
+                Label("Next step", systemImage: "scope").foregroundStyle(Performance.Ink.coach)
+                Text(action)
             }
-        }
-        .padding()
-        .background(
-            LinearGradient(colors: [.purple.opacity(0.14), .indigo.opacity(0.04)], startPoint: .topLeading, endPoint: .bottomTrailing),
-            in: RoundedRectangle(cornerRadius: 16)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 16)
-                .strokeBorder(scoreSwiftUIColor.opacity(0.3), lineWidth: 1)
-        )
-    }
-
-    private var scoreSwiftUIColor: Color {
-        switch vm.scoreColor {
-        case "purple": return .purple
-        case "green":  return .green
-        case "blue":   return .blue
-        case "orange": return .orange
-        default:       return .red
-        }
+        }.performanceCard()
     }
 
     // MARK: - Insights Section
@@ -227,13 +164,13 @@ struct WorkoutAIAnalysisView: View {
             HStack {
                 Label("Insights", systemImage: "lightbulb.fill")
                     .font(.title3.bold())
-                    .foregroundStyle(.yellow)
+                    .foregroundStyle(Performance.Ink.coach)
                 Spacer()
                 Text("\(report.insights.count)")
                     .font(.caption.bold())
                     .padding(.horizontal, 8).padding(.vertical, 3)
-                    .background(.yellow.opacity(0.15), in: Capsule())
-                    .foregroundStyle(.yellow)
+                    .background(Performance.Ink.coach.opacity(0.12), in: Capsule())
+                    .foregroundStyle(Performance.Ink.coach)
             }
 
             // Category filter chips
@@ -242,7 +179,7 @@ struct WorkoutAIAnalysisView: View {
                     filterChip(label: "All", icon: nil, isSelected: vm.selectedInsightCategory == nil) {
                         vm.selectedInsightCategory = nil
                     }
-                    ForEach(WorkoutInsight.InsightCategory.allCases, id: \.self) { cat in
+                    ForEach(WorkoutInsight.InsightCategory.allCases.filter { category in report.insights.contains { $0.category == category } }, id: \.self) { cat in
                         filterChip(label: cat.rawValue, icon: cat.systemImage, isSelected: vm.selectedInsightCategory == cat) {
                             vm.selectedInsightCategory = (vm.selectedInsightCategory == cat) ? nil : cat
                         }
@@ -263,30 +200,32 @@ struct WorkoutAIAnalysisView: View {
     private func suggestionsSection(report: AIAnalysisReport) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Label("AI Suggestions", systemImage: "sparkles")
+                Label("Suggestions", systemImage: "sparkles")
                     .font(.title3.bold())
-                    .foregroundStyle(.purple)
+                    .foregroundStyle(Performance.Ink.coach)
                 Spacer()
                 Text("\(max(0, report.suggestions.count - 1))")
                     .font(.caption.bold())
                     .padding(.horizontal, 8).padding(.vertical, 3)
-                    .background(.purple.opacity(0.15), in: Capsule())
-                    .foregroundStyle(.purple)
+                    .background(Performance.Ink.coach.opacity(0.12), in: Capsule())
+                    .foregroundStyle(Performance.Ink.coach)
             }
 
-            // Tag filter chips
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    filterChip(label: "All", icon: nil, isSelected: vm.selectedSuggestionTag == nil) {
-                        vm.selectedSuggestionTag = nil
-                    }
-                    ForEach(vm.allSuggestionTags, id: \.self) { tag in
-                        filterChip(label: tag, icon: nil, isSelected: vm.selectedSuggestionTag == tag) {
-                            vm.selectedSuggestionTag = (vm.selectedSuggestionTag == tag) ? nil : tag
+            if vm.allSuggestionTags.count > 1 {
+                // Tag filter chips
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        filterChip(label: "All", icon: nil, isSelected: vm.selectedSuggestionTag == nil) {
+                            vm.selectedSuggestionTag = nil
+                        }
+                        ForEach(vm.allSuggestionTags, id: \.self) { tag in
+                            filterChip(label: tag, icon: nil, isSelected: vm.selectedSuggestionTag == tag) {
+                                vm.selectedSuggestionTag = (vm.selectedSuggestionTag == tag) ? nil : tag
+                            }
                         }
                     }
+                    .padding(.horizontal, 2)
                 }
-                .padding(.horizontal, 2)
             }
 
             // Suggestion cards
@@ -320,29 +259,18 @@ struct WorkoutAIAnalysisView: View {
             Button("View and edit report", systemImage: "square.and.pencil") {
                 showSummarySheet = true
             }
-            .font(.caption.bold())
-            .foregroundStyle(.blue)
+            .buttonStyle(PerformanceButtonStyle(kind: .secondary))
         }
-        .padding()
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
+        .performanceCard()
     }
 
     // MARK: - Filter Chip
 
     private func filterChip(label: String, icon: String?, isSelected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 4) {
-                if let icon {
-                    Image(systemName: icon).font(.caption)
-                }
-                Text(label).font(.caption.bold())
-            }
-            .padding(.horizontal, 12).padding(.vertical, 6)
-            .background(isSelected ? Color.accentColor : Color(.systemGray5), in: Capsule())
-            .foregroundStyle(isSelected ? .white : .primary)
-        }
-        .buttonStyle(.plain)
-        .animation(.easeInOut(duration: 0.15), value: isSelected)
+        Toggle(isOn: Binding(get: { isSelected }, set: { _ in action() })) {
+            if let icon { Label(LocalizedStringKey(label), systemImage: icon) }
+            else { Text(LocalizedStringKey(label)) }
+        }.toggleStyle(PerformanceSelectionStyle(kind: .chip))
     }
 }
 
@@ -368,7 +296,7 @@ private struct CoachActivityCard: View {
                 Text("Last 7 days").tag(7)
                 Text("Last 28 days").tag(28)
             }
-            .pickerStyle(.segmented)
+            .performanceSegments()
 
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .topLeading), count: typeSize.isAccessibilitySize ? 1 : 2), spacing: 16) {
                 metric("Workouts", recent.count.formatted(), "figure.strengthtraining.traditional")
@@ -377,8 +305,7 @@ private struct CoachActivityCard: View {
                 metric("Minutes per workout", average, "timer")
             }
         }
-        .padding()
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+        .performanceCard()
     }
 
     private func metric(_ title: LocalizedStringKey, _ value: String, _ icon: String) -> some View {
@@ -386,7 +313,7 @@ private struct CoachActivityCard: View {
             HStack(spacing: 6) {
                 Image(systemName: icon)
                     .font(.subheadline)
-                    .foregroundStyle(.indigo)
+                    .foregroundStyle(Performance.Ink.coach)
                     .accessibilityHidden(true)
                 Text(value)
                     .font(.system(.title2, design: .rounded, weight: .bold))
@@ -405,121 +332,42 @@ struct InsightCard: View {
     let insight: WorkoutInsight
 
     var body: some View {
-        HStack(alignment: .top, spacing: 14) {
-            ZStack {
-                Circle()
-                    .fill(severityColor.opacity(0.15))
-                    .frame(width: 40, height: 40)
-                Image(systemName: insight.category.systemImage)
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(severityColor)
-            }
-
-            VStack(alignment: .leading, spacing: 4) {
-                HStack {
-                    Text(insight.title)
-                        .font(.subheadline.bold())
-                    Spacer()
-                    severityBadge
+        VStack(alignment: .leading, spacing: Performance.Space.xs) {
+            Label {
+                switch insight.severity {
+                case .positive: Text("Win")
+                case .warning: Text("Action")
+                case .tip: Text("Tip")
+                case .neutral: Text(LocalizedStringKey(insight.category.rawValue))
                 }
-                Text(insight.detail)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                if let action = insight.actionable {
-                    Label(action, systemImage: "arrow.right.circle.fill")
-                        .font(.caption.bold())
-                        .foregroundStyle(severityColor)
-                        .padding(.top, 2)
-                }
+            } icon: { Image(systemName: insight.category.systemImage) }
+            .font(.subheadline.bold())
+            .foregroundStyle(insight.severity == .warning ? Performance.Ink.destructive : Performance.Ink.coach)
+            Text(insight.title).font(Performance.TypeStyle.card)
+            Text(insight.detail).foregroundStyle(Performance.Ink.secondary)
+            if let action = insight.actionable {
+                Divider()
+                Label(action, systemImage: "arrow.right.circle").font(.subheadline.bold())
             }
-        }
-        .padding()
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14))
-        .overlay(
-            RoundedRectangle(cornerRadius: 14)
-                .strokeBorder(severityColor.opacity(0.2), lineWidth: 1)
-        )
-    }
-
-    private var severityColor: Color {
-        switch insight.severity {
-        case .positive: return .green
-        case .neutral:  return .blue
-        case .warning:  return .orange
-        case .tip:      return .purple
-        }
-    }
-
-    @ViewBuilder
-    private var severityBadge: some View {
-        switch insight.severity {
-        case .positive:
-            Text("✓ Win")
-                .font(.caption2.bold())
-                .padding(.horizontal, 6).padding(.vertical, 2)
-                .background(.green.opacity(0.15), in: Capsule())
-                .foregroundStyle(.green)
-        case .warning:
-            Text("⚠ Action")
-                .font(.caption2.bold())
-                .padding(.horizontal, 6).padding(.vertical, 2)
-                .background(.orange.opacity(0.15), in: Capsule())
-                .foregroundStyle(.orange)
-        case .tip:
-            Text("💡 Tip")
-                .font(.caption2.bold())
-                .padding(.horizontal, 6).padding(.vertical, 2)
-                .background(.purple.opacity(0.15), in: Capsule())
-                .foregroundStyle(.purple)
-        case .neutral:
-            EmptyView()
-        }
+        }.performanceCard()
     }
 }
-
-// MARK: - Suggestion Card
 
 struct SuggestionCard: View {
     let suggestion: WorkoutSuggestion
 
     var body: some View {
-        HStack(alignment: .top, spacing: 14) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 10)
-                    .fill(Color.purple.opacity(0.12))
-                    .frame(width: 40, height: 40)
-                Image(systemName: suggestion.icon)
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(.purple)
+        VStack(alignment: .leading, spacing: Performance.Space.xs) {
+            HStack {
+                Label(LocalizedStringKey(suggestion.tag), systemImage: suggestion.icon)
+                    .font(.subheadline.bold()).foregroundStyle(Performance.Ink.coach)
+                Spacer()
+                Image(systemName: "chevron.right").accessibilityHidden(true)
             }
-
-            VStack(alignment: .leading, spacing: 4) {
-                HStack {
-                    Text(suggestion.title)
-                        .font(.subheadline.bold())
-                    Spacer()
-                    Text(suggestion.tag)
-                        .font(.caption2.bold())
-                        .padding(.horizontal, 7).padding(.vertical, 3)
-                        .background(Color.purple.opacity(0.12), in: Capsule())
-                        .foregroundStyle(.purple)
-                }
-                Text(suggestion.body)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(3)
-
-                Text("Tap to read more →")
-                    .font(.caption2)
-                    .foregroundStyle(.blue)
-                    .padding(.top, 2)
-            }
-        }
-        .padding()
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14))
-        .contentShape(RoundedRectangle(cornerRadius: 14))
+            Text(suggestion.title).font(Performance.TypeStyle.card)
+            Text(suggestion.body).font(.subheadline).foregroundStyle(Performance.Ink.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }.performanceCard()
     }
 }
 
@@ -527,31 +375,15 @@ struct SuggestionCard: View {
 
 struct SuggestionDetailSheet: View {
     let suggestion: WorkoutSuggestion
+    let exercise: Exercise?
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    // Icon header
-                    HStack {
-                        Spacer()
-                        ZStack {
-                            Circle()
-                                .fill(.purple.opacity(0.12))
-                                .frame(width: 80, height: 80)
-                            Image(systemName: suggestion.icon)
-                                .font(.system(size: 36))
-                                .foregroundStyle(.purple)
-                        }
-                        Spacer()
-                    }
-                    .padding(.top, 8)
-
-                    Text(suggestion.tag.uppercased())
-                        .font(.caption.bold())
-                        .foregroundStyle(.purple)
-                        .tracking(1.5)
+                    Label(LocalizedStringKey(suggestion.tag), systemImage: suggestion.icon)
+                        .foregroundStyle(Performance.Ink.coach).font(.headline)
 
                     Text(suggestion.title)
                         .font(.title2.bold())
@@ -563,10 +395,18 @@ struct SuggestionDetailSheet: View {
                         .foregroundStyle(.primary)
                         .lineSpacing(5)
 
-                    Spacer()
+                    if let exercise {
+                        NavigationLink {
+                            ExerciseDetailView(exercise: exercise)
+                        } label: {
+                            Label("View exercise", systemImage: "figure.strengthtraining.traditional")
+                        }.buttonStyle(PerformanceButtonStyle(kind: .primary))
+                    }
                 }
-                .padding()
+                .performanceCard()
+                .padding(.vertical)
             }
+            .performanceScreen()
             .navigationTitle("Suggestion")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -605,7 +445,7 @@ struct WritingToolsSummarySheet: View {
                     }
                     .padding()
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(.blue.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))
+                    .background(Performance.Ink.surface, in: RoundedRectangle(cornerRadius: Performance.Radius.card))
 
                     // Editable text — long-press to open Writing Tools on iOS 18+
                     Text("Long-press the text below to access Writing Tools (iOS 18 + Apple Intelligence required).")
@@ -617,7 +457,9 @@ struct WritingToolsSummarySheet: View {
                         .font(.body)
                         .frame(minHeight: 300)
                         .padding(10)
-                        .background(Color(.systemGray6), in: RoundedRectangle(cornerRadius: 14))
+                        .scrollContentBackground(.hidden)
+                        .accessibilityLabel("Editable workout report")
+                        .background(Performance.Ink.surface, in: RoundedRectangle(cornerRadius: Performance.Radius.input))
                         // Writing Tools is automatically available on TextEditor/TextField in iOS 18
                         // when Apple Intelligence is enabled — no extra API needed.
 
@@ -650,6 +492,7 @@ struct WritingToolsSummarySheet: View {
                 }
                 .padding()
             }
+            .background(Performance.Ink.background)
             .navigationTitle("Full AI Report")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -676,29 +519,23 @@ struct WritingToolsSummarySheet: View {
 struct RecoveryScoreCard: View {
     let recovery: RecoveryScore
 
-    private var color: Color {
-        switch recovery.color {
-        case "green":  return .green
-        case "blue":   return .blue
-        case "orange": return .orange
-        default:       return .red
-        }
-    }
+    private let color = Performance.Ink.coach
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Label("Recovery Score", systemImage: "heart.fill")
+            VStack(alignment: .leading) {
+                Label("Recovery estimate", systemImage: "heart.fill")
                     .font(.title3.bold())
                     .foregroundStyle(color)
                 Spacer()
-                Text("\(recovery.score)/100")
+                Text("\(recovery.score)/100 · Workout history only")
                     .font(.headline.bold())
                     .foregroundStyle(color)
             }
 
             ProgressView(value: Double(recovery.score), total: 100)
                 .tint(color)
+                .accessibilityLabel("Recovery estimate")
 
             HStack {
                 Text(recovery.label)
@@ -714,25 +551,18 @@ struct RecoveryScoreCard: View {
             if !recovery.factors.isEmpty {
                 Divider()
                 ForEach(recovery.factors) { factor in
-                    HStack {
-                        Image(systemName: factor.impact >= 0 ? "plus.circle.fill" : "minus.circle.fill")
-                            .foregroundStyle(factor.impact >= 0 ? .green : .red)
-                            .font(.caption)
-                        Text(factor.name)
-                            .font(.caption.bold())
-                        Spacer()
+                    VStack(alignment: .leading) {
+                        Label(factor.name, systemImage: factor.impact >= 0 ? "plus.circle.fill" : "minus.circle.fill")
+                            .font(.subheadline.bold())
                         Text(factor.description)
                             .font(.caption2)
                             .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.trailing)
-                            .frame(maxWidth: 180)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }
         }
-        .padding()
-        .background(color.opacity(0.08), in: RoundedRectangle(cornerRadius: 16))
-        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(color.opacity(0.25), lineWidth: 1))
+        .performanceCard()
     }
 }
 
@@ -743,15 +573,15 @@ struct DeloadRecommendationCard: View {
 
     private var urgencyColor: Color {
         switch deload.urgency {
-        case .suggested:   return .blue
-        case .recommended: return .orange
-        case .urgent:      return .red
+        case .suggested:   return Performance.Ink.analytics
+        case .recommended: return Performance.Ink.coach
+        case .urgent:      return Performance.Ink.destructive
         }
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
+            VStack(alignment: .leading) {
                 Label("Deload Recommended", systemImage: "arrow.down.circle.fill")
                     .font(.title3.bold())
                     .foregroundStyle(urgencyColor)
@@ -765,7 +595,7 @@ struct DeloadRecommendationCard: View {
                     .clipShape(Capsule())
             }
 
-            Text("Reduce to \(deload.targetVolumePercent)% of normal volume for \(deload.suggestedDuration) days to allow full recovery.")
+            Text("Consider reducing training volume to \(deload.targetVolumePercent)% of your usual amount for \(deload.suggestedDuration) days.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
 
@@ -787,8 +617,25 @@ struct DeloadRecommendationCard: View {
                 }
             }
         }
-        .padding()
-        .background(urgencyColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 16))
-        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(urgencyColor.opacity(0.25), lineWidth: 1))
+        .performanceCard()
     }
 }
+
+#if DEBUG
+private struct CoachPreview: View {
+    var includeHistory = false
+
+    var body: some View {
+        NavigationStack { WorkoutAIAnalysisView() }
+            .modelContainer(for: [WorkoutSession.self, Exercise.self], inMemory: true) { result in
+                if includeHistory, case .success(let container) = result {
+                    container.mainContext.insert(WorkoutSession(duration: 1200, isFinished: true))
+                    try? container.mainContext.save()
+                }
+            }
+    }
+}
+#Preview("Coach · Light") { CoachPreview().preferredColorScheme(.light) }
+#Preview("Coach · Dark") { CoachPreview(includeHistory: true).preferredColorScheme(.dark) }
+#Preview("Coach · Larger text") { CoachPreview().frame(width: 320).preferredColorScheme(.dark).dynamicTypeSize(.accessibility2) }
+#endif

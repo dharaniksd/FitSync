@@ -41,47 +41,10 @@ fastlane/Preview.html
 fastlane/screenshots
 fastlane/test_output
 
-# Xcode output and local state
-*.xcuserstate
-*.xcresult
-*.xcarchive
-*.xctestrun
-*.log
-*.bak
-*.trace
-*.xccheckout
-*.xcscmblueprint
-.swiftpm/xcode/xcuserdata/
-timeline.xctimeline
-playground.xcworkspace
+# Local Xcode build logs and project backups
+/xcodebuild*.log
+*.pbxproj.bak
 
-# Local signing and credentials
-*.p12
-*.pfx
-*.cer
-*.pem
-*.key
-*.mobileprovision
-*.provisionprofile
-*.keychain*
-.env
-.env.*
-!.env.example
-Secrets.xcconfig
-Local.xcconfig
-Secrets.swift
-AuthKey_*.p8
-
-# Local app stores and health exports
-*.sqlite*
-*.store
-*.store-shm
-*.store-wal
-apple_health_export/
-HealthExports/
-WorkoutExports/
-
-Carthage/Build/
-
-# Generated exercise media staging directory
-/exercise_gifs/
+# Local Xcode build logs and project backups
+/xcodebuild*.log
+*.pbxproj.bak

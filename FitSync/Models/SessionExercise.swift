@@ -5,6 +5,11 @@ import SwiftData
 final class SessionExercise {
     var id: UUID
     var order: Int
+    var plannedRestSeconds: Int?
+    var usesDuration: Bool {
+        exercise?.isCardio == true || sets.contains { ($0.durationSeconds > 0 || $0.distanceMeters != nil) && $0.reps == 0 }
+    }
+
     var isSkipped: Bool = false
 
     var isComplete: Bool {

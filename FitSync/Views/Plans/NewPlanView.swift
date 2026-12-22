@@ -20,7 +20,7 @@ struct NewPlanView: View {
             Form {
                 // Plan Info
                 Section {
-                    TextField("Plan Title", text: $title)
+                    TextField("Plan Title", text: $title, axis: .vertical).performanceInput("Plan title")
                     TextField("Description (optional)", text: $planDescription, axis: .vertical)
                         .lineLimit(3...6)
                 } header: {
@@ -30,11 +30,10 @@ struct NewPlanView: View {
                 // Goal Selection
                 Section {
                     ForEach(FitnessGoal.allCases, id: \.self) { goal in
-                        GoalSelectionRow(
-                            goal: goal,
-                            isSelected: selectedGoal == goal,
-                            onTap: { selectedGoal = goal }
-                        )
+                        Toggle(isOn: Binding(get: { selectedGoal == goal }, set: { _ in selectedGoal = goal })) {
+                            Label(goal.rawValue, systemImage: goal.icon)
+                        }
+                        .toggleStyle(PerformanceSelectionStyle(kind: .card))
                     }
                 } header: {
                     Text("Fitness Goal")
@@ -46,27 +45,13 @@ struct NewPlanView: View {
                 // Experience Level
                 Section {
                     ForEach(ExpertiseLevel.allCases, id: \.self) { level in
-                        HStack(spacing: 12) {
-                            Image(systemName: level.icon)
-                                .font(.title3)
-                                .foregroundStyle(Color.accentColor)
-                                .frame(width: 30)
-
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(level.rawValue)
-                                    .font(.subheadline.weight(.medium))
-                                Text(level.levelDescription)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            if selectedExpertise == level {
-                                Image(systemName: "checkmark.circle.fill")
-                                    .foregroundStyle(Color.accentColor)
+                        Toggle(isOn: Binding(get: { selectedExpertise == level }, set: { _ in selectedExpertise = level })) {
+                            VStack(alignment: .leading, spacing: Performance.Space.xxs) {
+                                Label(level.rawValue, systemImage: level.icon)
+                                Text(level.levelDescription).font(.footnote)
                             }
                         }
-                        .contentShape(Rectangle())
-                        .onTapGesture { selectedExpertise = level }
+                        .toggleStyle(PerformanceSelectionStyle(kind: .card))
                     }
                 } header: {
                     Text("Experience Level")
@@ -79,14 +64,14 @@ struct NewPlanView: View {
                             Text(d.rawValue).tag(d)
                         }
                     }
-                    .pickerStyle(.wheel)
-                    .frame(height: 120)
+                    .pickerStyle(.menu)
 
                     LabeledContent("Total Weeks", value: "\(selectedDuration.totalWeeks)")
                 } header: {
                     Text("Plan Duration")
                 }
             }
+            .performanceList()
             .navigationTitle("New Plan")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -95,7 +80,7 @@ struct NewPlanView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Create") { createPlan() }
-                        .disabled(submitting || title.trimmingCharacters(in: .whitespaces).isEmpty)
+                        .disabled(submitting || title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                         .fontWeight(.semibold)
                 }
             }
@@ -106,11 +91,11 @@ struct NewPlanView: View {
     }
 
     private func createPlan() {
-        guard !submitting else { return }
+        guard !submitting, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         submitting = true
         let plan = WorkoutPlan(
-            title: title.trimmingCharacters(in: .whitespaces),
-            description: planDescription.trimmingCharacters(in: .whitespaces),
+            title: title.trimmingCharacters(in: .whitespacesAndNewlines),
+            description: planDescription.trimmingCharacters(in: .whitespacesAndNewlines),
             goal: selectedGoal,
             expertise: selectedExpertise,
             duration: selectedDuration,
@@ -126,35 +111,5 @@ struct NewPlanView: View {
             submitting = false
             saveFailed = true
         }
-    }
-}
-
-// MARK: - GoalSelectionRow
-
-struct GoalSelectionRow: View {
-    let goal: FitnessGoal
-    let isSelected: Bool
-    let onTap: () -> Void
-
-    var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: goal.icon)
-                .font(.title3)
-                .foregroundStyle(.white)
-                .frame(width: 36, height: 36)
-                .background(isSelected ? Color.accentColor : Color.secondary.opacity(0.3), in: RoundedRectangle(cornerRadius: 8))
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(goal.rawValue)
-                    .font(.subheadline.weight(.medium))
-            }
-            Spacer()
-            if isSelected {
-                Image(systemName: "checkmark.circle.fill")
-                    .foregroundStyle(Color.accentColor)
-            }
-        }
-        .contentShape(Rectangle())
-        .onTapGesture(perform: onTap)
     }
 }

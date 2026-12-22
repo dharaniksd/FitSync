@@ -172,15 +172,15 @@ struct GymTrackerView: View {
             .padding(.horizontal, 16)
             .padding(.bottom, 28)
         }
-        .background(Color(.systemGroupedBackground))
-        .navigationTitle("Gym Tracker")
+        .background(Performance.Ink.background)
+        .navigationTitle("Activity calendar")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button {
                     showingAddSheet = true
                 } label: {
-                    Image(systemName: "plus.circle.fill")
+                    Label("Log attendance", systemImage: "plus.circle.fill").labelStyle(.iconOnly)
                         .font(.title3)
                 }
             }
@@ -200,11 +200,11 @@ struct GymTrackerView: View {
     // MARK: Hero Stats
 
     private var heroStats: some View {
-        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 145))], spacing: 12) {
             TrackerStatCard(value: "\(currentStreak)",   label: "Current Streak",  icon: "flame.fill",           color: .orange,  suffix: "days")
             TrackerStatCard(value: "\(longestStreak)",   label: "Best Streak",     icon: "trophy.fill",          color: .yellow,  suffix: "days")
-            TrackerStatCard(value: "\(attendedThisMonth)", label: "This Month",    icon: "calendar.badge.checkmark", color: .blue, suffix: "visits")
-            TrackerStatCard(value: WorkoutSession.formattedDuration(averageDuration), label: "Avg Duration", icon: "clock.fill", color: .green, suffix: "")
+            TrackerStatCard(value: "\(attendedThisMonth)", label: "Selected month",    icon: "calendar.badge.checkmark", color: .blue, suffix: "visits")
+            TrackerStatCard(value: WorkoutSession.formattedDuration(averageDuration), label: "All-time average", icon: "clock.fill", color: .green, suffix: "")
         }
     }
 
@@ -226,7 +226,7 @@ struct GymTrackerView: View {
             TrackerCalendarGrid(selectedDate: $selectedDate, attendedDays: monthDays, recordedDays: recordedDays)
         }
         .padding(16)
-        .background(Color(.secondarySystemGroupedBackground),
+        .background(Performance.Ink.surface,
                     in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
@@ -310,7 +310,7 @@ struct GymTrackerView: View {
             }
         }
         .padding(16)
-        .background(Color(.secondarySystemGroupedBackground),
+        .background(Performance.Ink.surface,
                     in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 }
@@ -325,32 +325,7 @@ private struct TrackerStatCard: View {
     let suffix: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Image(systemName: icon)
-                .font(.title3)
-                .foregroundStyle(.white)
-                .frame(width: 38, height: 38)
-                .background(color, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(alignment: .lastTextBaseline, spacing: 3) {
-                    Text(value)
-                        .font(.title2.bold())
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                    Text(suffix)
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                }
-                Text(label)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.secondarySystemGroupedBackground),
-                    in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        PerformanceStatistic(title: LocalizedStringKey(label), value: Text("\(value) \(suffix)"), symbol: icon)
     }
 }
 
@@ -363,12 +338,15 @@ private struct TrackerCalendarGrid: View {
 
     private let cal = Calendar.current
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 4), count: 7)
-    private let dayLetters = ["S", "M", "T", "W", "T", "F", "S"]
+    private var first: Int { UserSettings.shared.weekStartDay }
+    private var dayLetters: [String] {
+        (0..<7).map { cal.veryShortStandaloneWeekdaySymbols[($0 + first - 1) % 7] }
+    }
 
     private var daysInMonth: [Date?] {
         let first = cal.date(from: cal.dateComponents([.year, .month], from: selectedDate))!
         let range = cal.range(of: .day, in: .month, for: selectedDate)!
-        let offset = cal.component(.weekday, from: first) - 1
+        let offset = (cal.component(.weekday, from: first) - self.first + 7) % 7
         return Array(repeating: nil, count: offset) + (0..<range.count).compactMap {
             cal.date(byAdding: .day, value: $0, to: first)
         }
@@ -384,6 +362,8 @@ private struct TrackerCalendarGrid: View {
                     }
                 } label: {
                     Image(systemName: "chevron.left.circle.fill")
+                        .frame(minWidth: 44, minHeight: 44)
+                        .accessibilityLabel("Previous month")
                         .font(.title3)
                         .foregroundStyle(.secondary)
                 }
@@ -397,6 +377,8 @@ private struct TrackerCalendarGrid: View {
                     }
                 } label: {
                     Image(systemName: "chevron.right.circle.fill")
+                        .frame(minWidth: 44, minHeight: 44)
+                        .accessibilityLabel("Next month")
                         .font(.title3)
                         .foregroundStyle(.secondary)
                 }
@@ -466,13 +448,14 @@ private struct CalendarDayCell: View {
                     .font(.system(size: 13, weight: isToday ? .bold : .medium))
                     .foregroundStyle(fg)
                 if hasRecord {
-                    Circle()
-                        .fill(attended ? Color.green : Color.red.opacity(0.7))
-                        .frame(width: 4, height: 4)
+                    Image(systemName: attended ? "checkmark" : "xmark").font(.caption2.bold())
                 }
             }
         }
-        .frame(height: 36)
+        .frame(minHeight: 36)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(day, style: .date))
+        .accessibilityValue(attended ? Text("Attended") : hasRecord ? Text("Missed") : Text("No entry"))
     }
 }
 
@@ -659,37 +642,7 @@ private struct GymSessionDetailView: View {
 
                     // Mood
                     Section {
-                        HStack(spacing: 6) {
-                            ForEach(WorkoutMood.allCases, id: \.self) { m in
-                                Button {
-                                    selectedMood = m
-                                    saveNotes()
-                                } label: {
-                                    VStack(spacing: 4) {
-                                        Text(m.emoji)
-                                            .font(.title2)
-                                        Text(m.rawValue)
-                                            .font(.system(size: 9, weight: .medium))
-                                            .foregroundStyle(selectedMood == m ? m.color : .secondary)
-                                    }
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 8)
-                                    .background(
-                                        selectedMood == m
-                                        ? m.color.opacity(0.15)
-                                        : Color(.systemFill),
-                                        in: RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    )
-                                    .overlay(
-                                        selectedMood == m
-                                        ? RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                            .strokeBorder(m.color, lineWidth: 1.5)
-                                        : nil
-                                    )
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
+                        MoodChoices(selection: $selectedMood) { saveNotes() }
                         .padding(.vertical, 4)
                     } header: { Text("How did it feel?") }
                 }
@@ -827,36 +780,7 @@ private struct NewGymSessionView: View {
                     } header: { Text("Duration") }
 
                     Section {
-                        HStack(spacing: 6) {
-                            ForEach(WorkoutMood.allCases, id: \.self) { m in
-                                Button {
-                                    selectedMood = m
-                                } label: {
-                                    VStack(spacing: 4) {
-                                        Text(m.emoji)
-                                            .font(.title2)
-                                        Text(m.rawValue)
-                                            .font(.system(size: 9, weight: .medium))
-                                            .foregroundStyle(selectedMood == m ? m.color : .secondary)
-                                    }
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 8)
-                                    .background(
-                                        selectedMood == m
-                                        ? m.color.opacity(0.15)
-                                        : Color(.systemFill),
-                                        in: RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    )
-                                    .overlay(
-                                        selectedMood == m
-                                        ? RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                            .strokeBorder(m.color, lineWidth: 1.5)
-                                        : nil
-                                    )
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
+                        MoodChoices(selection: $selectedMood)
                         .padding(.vertical, 4)
                     } header: { Text("How did it feel?") }
                 }
@@ -900,4 +824,42 @@ private struct NewGymSessionView: View {
         GymTrackerView()
     }
     .modelContainer(for: [AttendanceRecord.self, PlanDay.self, WorkoutSession.self], inMemory: true)
+}
+
+private struct MoodChoices: View {
+    @Binding var selection: WorkoutMood
+    var didSelect: () -> Void = {}
+    @ScaledMetric(relativeTo: .caption) private var width = 92.0
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: width))]) {
+            ForEach(WorkoutMood.allCases, id: \.self) { mood in
+                Button {
+                    selection = mood
+                    didSelect()
+                } label: {
+                    VStack(spacing: Performance.Space.xxs) {
+                        Text(mood.emoji).font(.title2).accessibilityHidden(true)
+                        Text(LocalizedStringKey(mood.rawValue))
+                            .font(.caption.weight(.medium))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.vertical, Performance.Space.xs)
+                    .frame(maxWidth: .infinity, minHeight: Performance.Size.target)
+                    .foregroundStyle(selection == mood ? Performance.Ink.onAccent : Performance.Ink.text)
+                    .background(selection == mood ? Performance.Ink.accent : Performance.Ink.elevated,
+                                in: .rect(cornerRadius: Performance.Radius.card))
+                    .overlay(alignment: .topTrailing) {
+                        if selection == mood {
+                            Image(systemName: "checkmark").font(.caption.bold())
+                                .foregroundStyle(Performance.Ink.onAccent)
+                                .padding(Performance.Space.xs).accessibilityHidden(true)
+                        }
+                    }
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selection == mood ? .isSelected : [])
+            }
+        }
+    }
 }

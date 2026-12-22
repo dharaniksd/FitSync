@@ -1,0 +1,569 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FitSync exchange v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "version",
+    "type",
+    "units",
+    "payload"
+  ],
+  "properties": {
+    "format": {
+      "const": "FitSync"
+    },
+    "version": {
+      "const": 1
+    },
+    "type": {
+      "enum": [
+        "plans",
+        "exercises",
+        "templates",
+        "progress"
+      ]
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "source": {
+      "type": "string",
+      "maxLength": 4096
+    },
+    "units": {
+      "enum": [
+        "kg",
+        "lb"
+      ]
+    },
+    "payload": {}
+  },
+  "oneOf": [
+    {
+      "properties": {
+        "type": {
+          "const": "plans"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "plans"
+          ],
+          "properties": {
+            "plans": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/plan"
+              },
+              "minItems": 1,
+              "maxItems": 50
+            }
+          }
+        }
+      }
+    },
+    {
+      "properties": {
+        "type": {
+          "const": "exercises"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "exercises"
+          ],
+          "properties": {
+            "exercises": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/exercise"
+              },
+              "minItems": 1,
+              "maxItems": 1000
+            }
+          }
+        }
+      }
+    },
+    {
+      "properties": {
+        "type": {
+          "const": "templates"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "templates"
+          ],
+          "properties": {
+            "templates": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/template"
+              },
+              "minItems": 1,
+              "maxItems": 50
+            }
+          }
+        }
+      }
+    },
+    {
+      "properties": {
+        "type": {
+          "const": "progress"
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "progress"
+          ],
+          "properties": {
+            "progress": {
+              "$ref": "#/$defs/progress"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "reference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "muscle": {
+          "type": "string",
+          "maxLength": 4096
+        },
+        "equipment": {
+          "type": "string",
+          "maxLength": 4096
+        },
+        "type": {
+          "enum": [
+            "strength",
+            "cardio"
+          ]
+        },
+        "instructions": {
+          "type": "string",
+          "maxLength": 4096
+        }
+      }
+    },
+    "exercise": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/reference"
+        },
+        {
+          "required": [
+            "type"
+          ]
+        }
+      ]
+    },
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "exercise",
+        "sets",
+        "reps",
+        "restSeconds"
+      ],
+      "properties": {
+        "exercise": {
+          "$ref": "#/$defs/reference"
+        },
+        "sets": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "reps": {
+          "type": "string",
+          "pattern": "^([1-9][0-9]{0,4}([-–][1-9][0-9]{0,4})?( sec| min|m| breaths|/leg)?( each( leg| side)?)?|AMRAP|Flow|Full speed|Full effort|3 patterns x 3)$"
+        },
+        "restSeconds": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 7200
+        },
+        "weight": {
+          "type": "number",
+          "minimum": 0,
+          "multipleOf": 0.001
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 4096
+        }
+      }
+    },
+    "templateItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "exercise",
+        "sets",
+        "reps"
+      ],
+      "properties": {
+        "exercise": {
+          "$ref": "#/$defs/reference"
+        },
+        "sets": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "reps": {
+          "type": "string",
+          "pattern": "^([1-9][0-9]{0,2}|1000)$"
+        }
+      }
+    },
+    "template": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "items"
+      ],
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/templateItem"
+          },
+          "minItems": 1,
+          "maxItems": 100
+        }
+      }
+    },
+    "day": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "weekday",
+        "label",
+        "items"
+      ],
+      "properties": {
+        "weekday": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 7
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/item"
+          },
+          "minItems": 0,
+          "maxItems": 100
+        }
+      }
+    },
+    "week": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "focus",
+        "days"
+      ],
+      "properties": {
+        "focus": {
+          "type": "string",
+          "maxLength": 4096
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 4096
+        },
+        "days": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/day"
+          },
+          "minItems": 1,
+          "maxItems": 7
+        }
+      }
+    },
+    "plan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "description",
+        "goal",
+        "level",
+        "duration",
+        "weeks"
+      ],
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 4096
+        },
+        "goal": {
+          "enum": [
+            "Weight Loss",
+            "Muscle Gain",
+            "Strength",
+            "Endurance",
+            "Maintain Fitness",
+            "Overall Fitness",
+            "Athletic Performance",
+            "Flexibility & Mobility",
+            "Body Recomposition"
+          ]
+        },
+        "level": {
+          "enum": [
+            "Beginner",
+            "Intermediate",
+            "Advanced"
+          ]
+        },
+        "duration": {
+          "enum": [
+            "3 Weeks",
+            "6 Weeks",
+            "8 Weeks",
+            "12 Weeks",
+            "3 Months",
+            "6 Months",
+            "9 Months",
+            "12 Months"
+          ]
+        },
+        "weeks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/week"
+          },
+          "minItems": 1,
+          "maxItems": 52
+        }
+      }
+    },
+    "set": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "exercise",
+        "reps",
+        "weight",
+        "seconds"
+      ],
+      "properties": {
+        "exercise": {
+          "type": "string",
+          "maxLength": 4096
+        },
+        "reps": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "weight": {
+          "type": "number",
+          "minimum": 0
+        },
+        "seconds": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "workout": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "date",
+        "seconds"
+      ],
+      "properties": {
+        "date": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "seconds": {
+          "type": "number",
+          "minimum": 0
+        },
+        "sets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/set"
+          },
+          "minItems": 0
+        },
+        "substitutions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 4096
+          }
+        }
+      }
+    },
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "exercise",
+        "weight",
+        "reps",
+        "date"
+      ],
+      "properties": {
+        "exercise": {
+          "type": "string",
+          "maxLength": 4096
+        },
+        "weight": {
+          "type": "number",
+          "minimum": 0
+        },
+        "reps": {
+          "type": "number",
+          "minimum": 0
+        },
+        "date": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "measurement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "properties": {
+        "date": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "heightCm": {
+          "type": "number",
+          "minimum": 0
+        },
+        "weightKg": {
+          "type": "number",
+          "minimum": 0
+        },
+        "fat": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "progress": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "from",
+        "untilExclusive"
+      ],
+      "properties": {
+        "from": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "untilExclusive": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "workouts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/workout"
+          },
+          "minItems": 0
+        },
+        "trainingDays": {
+          "type": "number",
+          "minimum": 0
+        },
+        "volume": {
+          "type": "number",
+          "minimum": 0
+        },
+        "setsByMuscle": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "records": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/record"
+          },
+          "minItems": 0
+        },
+        "plan": {
+          "$ref": "#/$defs/plan"
+        },
+        "measurements": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/measurement"
+          },
+          "minItems": 0
+        },
+        "library": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/reference"
+          },
+          "minItems": 0
+        },
+        "limitations": {
+          "type": "string",
+          "maxLength": 4096
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,341 @@
+# equipment|primary|family|unit|level|impact
+@Bodyweight|Quadriceps|squat|reps|1|low
+Bodyweight Squat|Set feet comfortably apart. Sit between your heels and stand through the whole foot.
+Sumo Squat|Turn toes slightly out in a wide stance. Lower between the knees and press up.
+@Chair|Quadriceps|squat|reps|1|low
+Chair Squat|Stand in front of a stable chair. Tap the seat with your hips and stand tall.
+Sit to Stand|Sit near the front of a sturdy chair. Lean forward, stand fully and sit slowly.
+@Wall|Quadriceps|squat|seconds|1|low
+Wall Sit|Slide your back down a clear wall. Hold a shallow bend with heels down and slide up.
+@Dumbbells|Quadriceps|squat|reps|1|low
+Goblet Squat|Cup one dumbbell at chest height. Squat with elbows inside knees and stand.
+Dumbbell Squat|Hold weights beside your thighs. Sit down between your feet and push up.
+@Barbell|Quadriceps|squat|reps|2|low
+Barbell Front Squat|Rack the bar across front deltoids. Keep elbows high as you squat and rise.
+Zercher Squat|Cradle a light bar in the elbow bends from a rack. Brace and squat upright.
+@Barbell+Box|Quadriceps|squat|reps|2|low
+Box Squat|Set a box inside the rack. Sit back to light contact without rocking and drive up.
+@Bodyweight|Glutes|lunge|side|1|low
+Reverse Lunge|Step back with one foot. Bend both knees and drive through the front foot to return.
+Lateral Lunge|Take a wide step sideways. Sit back over the stepping leg and push to center.
+Split Squat|Set a staggered stance. Lower the rear knee toward the ground and rise in place.
+@Bodyweight|Glutes|lunge|side|2|low
+Curtsy Lunge|Step diagonally behind the standing leg. Bend slightly without twisting the front knee and return.
+Walking Lunge|Step forward into a lunge. Drive through the lead leg to step into the next stride.
+Cossack Squat|Take a wide stance. Shift down onto one heel while lifting the opposite toes and return.
+@Dumbbells|Glutes|lunge|side|2|low
+Dumbbell Reverse Lunge|Carry weights at your sides. Step back, lower under control and drive forward to stand.
+Dumbbell Split Squat|Hold weights in a split stance. Lower vertically and press through the lead foot.
+Dumbbell Lateral Lunge|Hold a weight at your chest. Step sideways and hinge into the lead hip before returning.
+@Bench|Glutes|step|side|1|low
+Step-Up|Face a low fixed step. Place the whole foot on top, rise without bouncing and step down.
+Lateral Step-Up|Stand beside a low fixed step. Press through the near foot to rise and lower slowly.
+@Dumbbells+Bench|Glutes|step|side|2|low
+Dumbbell Step-Up|Stand before a low stable step with weights at your sides. Step up fully and back down.
+@Barbell|Glutes|deadlift|reps|2|low
+Sumo Deadlift|Stand wide over the bar and grip inside the knees. Brace and push the floor away to stand.
+Barbell Rack Pull|Set safety pins just below the knees. Brace, stand with the bar close and lower to the pins.
+@Trap bar|Glutes|deadlift|reps|2|low
+Trap Bar Deadlift|Center yourself in the bar. Grip the handles, brace and stand without leaning back.
+@Dumbbells|Hamstrings|deadlift|reps|1|low
+Dumbbell Romanian Deadlift|Hold weights at the thighs. Hinge with soft knees and bring hips forward to stand.
+Dumbbell Deadlift|Start with weights on raised blocks beside your feet. Bend hips and knees to grip, then stand.
+@Dumbbells|Hamstrings|deadlift|side|2|low
+Single-Leg Romanian Deadlift|Balance on one foot holding a light weight. Reach the free leg back as you hinge and return.
+Kickstand Deadlift|Set one foot slightly back on its toes. Hinge with the front leg loaded and stand.
+@Kettlebells|Glutes|deadlift|reps|1|low
+Kettlebell Deadlift|Center the bell between feet. Hinge to grip with both hands and stand tall.
+@Bodyweight|Glutes|bridge|side|1|low
+Single-Leg Glute Bridge|Lie with one knee raised. Drive through the planted heel to lift the pelvis evenly.
+Glute Bridge March|Lift into a bridge. Alternate lifting one foot without letting the pelvis roll.
+Donkey Kick|Start on hands and knees. Press a bent leg upward while keeping the waist still.
+Fire Hydrant|From all fours lift one bent knee sideways without rotating the trunk and return.
+Side-Lying Hip Abduction|Lie on one side with hips stacked. Lift the straight top leg without rolling back.
+Clamshell|Lie on your side with knees bent. Keep heels together while opening the upper knee.
+@Bodyweight|Adductors|adduction|side|1|low
+Side-Lying Hip Adduction|Cross the top foot in front of the lower knee. Raise and lower the straight lower leg.
+@Bodyweight|Hamstrings|leg-curl|reps|2|low
+Hamstring Walkout|Begin in a bridge. Walk heels out in short steps, then bring them back without dropping hips.
+@Stability ball|Hamstrings|leg-curl|reps|2|low
+Stability Ball Leg Curl|Lie with heels on the ball. Lift hips and draw heels toward you, then extend slowly.
+@Machines|Glutes|hip|reps|1|low
+Hip Abduction Machine|Place outer thighs against the pads. Open knees without rocking and close slowly.
+Glute Drive Machine|Fasten the hip pad and brace against the support. Extend hips then lower with control.
+@Machines|Adductors|adduction|reps|1|low
+Hip Adduction Machine|Set a comfortable starting width. Squeeze thigh pads inward and release slowly.
+@Machines|Calves|calf-raise|reps|1|low
+Leg Press Calf Raise|With safety stops set and forefeet supported on the plate, move only the ankles through a small arc.
+@Chair|Calves|calf-raise|reps|1|low
+Supported Heel Raise|Hold the back of a sturdy chair. Rise onto both forefeet and lower gently.
+Seated Heel Raise|Sit upright with feet flat. Raise both heels while toes stay down and lower.
+Seated Toe Raise|Sit with heels under knees. Lift forefeet while keeping heels planted and lower.
+@Bodyweight|Chest|push-up|reps|1|low
+Knee Push-Up|Set hands just wider than shoulders and knees down. Lower chest and press up in one line.
+@Wall|Chest|push-up|reps|1|low
+Wall Push-Up|Place hands on a wall at chest height. Lean in with a straight trunk and press away.
+@Bench|Chest|push-up|reps|1|low
+Incline Push-Up|Grip a fixed bench edge. Lower chest to the edge and press back without sagging.
+@Bench|Chest|push-up|reps|2|low
+Decline Push-Up|Place feet on a stable bench and hands on the floor. Lower chest and press up evenly.
+@Bodyweight|Chest|push-up|reps|2|low
+Diamond Push-Up|Bring hands close under the chest. Keep elbows close while lowering and pressing.
+Wide Push-Up|Set hands wider than shoulders. Lower with elbows angled back and press up.
+Scapular Push-Up|Hold a high plank with elbows straight. Let shoulder blades approach and push the floor away.
+@Bodyweight|Shoulders|push-up|reps|2|low
+Pike Push-Up|Lift hips into an inverted V. Bend elbows to bring the crown toward the floor and press away.
+@Dumbbells+Bench|Chest|bench-press|reps|1|low
+Dumbbell Bench Press|Lie on a flat bench with weights above chest. Lower beside the chest and press up.
+Dumbbell Squeeze Press|Lie flat and press two dumbbells together over the sternum. Maintain inward pressure as you lower and raise.
+@Dumbbells|Chest|bench-press|reps|1|low
+Dumbbell Floor Press|Lie with bent knees and dumbbells over chest. Lower upper arms to the floor and press up.
+@Cables|Chest|bench-press|reps|2|low
+Standing Cable Chest Press|Take a staggered stance between chest-height pulleys. Press forward and resist the return.
+@Cables|Chest|fly|reps|2|low
+Low Cable Fly|Begin with handles at low pulleys. Sweep hands up and inward with softly bent elbows.
+High Cable Fly|Step forward from high pulleys. Draw hands down and together in a wide arc.
+@Pull-up bar|Back|pull-up|reps|2|low
+Chin-Up|Hang with palms facing you. Pull elbows down until chin clears the bar and lower smoothly.
+Neutral-Grip Pull-Up|Use parallel handles. Draw shoulders down and pull up without kicking.
+Wide-Grip Pull-Up|Take a slightly wider overhand grip. Pull chest toward the bar and lower under control.
+Scapular Pull-Up|Hang with elbows straight. Depress the shoulder blades to lift slightly and release.
+@Pull-up bar+Resistance bands|Back|pull-up|reps|2|low
+Band-Assisted Pull-Up|Secure an intact loop to the bar and place one knee in it. Pull up and control the assisted descent.
+@Suspension trainer|Back|row|reps|1|low
+Suspension Row|Check the anchor, grip handles and lean back slightly. Pull ribs toward handles and extend slowly.
+@Suspension trainer|Chest|bench-press|reps|2|low
+Suspension Chest Press|Face away from a tested anchor. Lean into the handles, bend elbows and press back.
+@Suspension trainer|Quadriceps|squat|reps|1|low
+Suspension Squat|Face a tested anchor holding handles. Sit back and stand using only light hand support.
+@Dumbbells|Back|row|reps|1|low
+Bent-Over Dumbbell Row|Hinge with a weight in each hand. Draw both elbows toward hips and slowly extend.
+@Dumbbells+Bench|Back|row|reps|1|low
+Chest-Supported Dumbbell Row|Lie face down on an incline bench. Pull both weights toward the ribs and lower.
+Dumbbell Pullover|Lie supported with one weight over chest. Arc back only to a comfortable shoulder angle and return.
+@Machines|Back|row|reps|1|low
+Chest-Supported Machine Row|Adjust the chest pad. Pull handles to your sides without lifting off the pad.
+Machine High Row|Reach to the high handles from the seat. Draw elbows down and back then extend.
+@Cables|Back|pulldown|reps|1|low
+Straight-Arm Pulldown|Face the high pulley with soft elbows. Sweep the bar toward thighs and return slowly.
+Underhand Pulldown|Sit under the thigh pad with palms toward you. Draw the bar to upper chest and release.
+@Cables|Back|row|side|2|low
+Single-Arm Cable Row|Face a waist-high pulley in split stance. Draw one elbow back without turning.
+@Machines|Shoulders|overhead|reps|1|low
+Machine Shoulder Press|Set handles near shoulder height. Press up while keeping the back supported and lower.
+Machine Lateral Raise|Set elbows against pads. Lift elbows out to shoulder level and lower slowly.
+@Dumbbells|Shoulders|rotation|side|1|low
+Side-Lying External Rotation|Lie on one side, top elbow tucked at a right angle. Rotate a light weight up and return.
+@Dumbbells|Shoulders|raise|reps|1|low
+Dumbbell Scaption|Hold light weights with thumbs up. Lift diagonally forward to shoulder level and lower.
+Dumbbell Cuban Rotation|With very light weights and elbows below shoulder level, rotate forearms upward and return gently.
+@Barbell|Trapezius|shrug|reps|2|low
+Barbell Shrug|Stand holding a bar at the thighs. Lift shoulders straight up, pause and lower without rolling.
+@Dumbbells|Biceps|curl|reps|1|low
+Zottman Curl|Curl palms up, turn palms down at the top and lower slowly before resetting.
+Cross-Body Hammer Curl|Hold weights with palms inward. Alternate curling toward the opposite shoulder with elbows still.
+@Barbell|Forearms|curl|reps|2|low
+Reverse Barbell Curl|Take an overhand grip. Bend elbows to raise the bar while keeping wrists neutral.
+@Dumbbells+Bench|Forearms|wrist|reps|1|low
+Wrist Curl|Support forearms on a bench palms up. Curl light weights at the wrists and lower.
+Reverse Wrist Curl|Support forearms palms down. Raise knuckles toward the ceiling and lower slowly.
+@Dumbbells|Forearms|carry|seconds|1|low
+Suitcase Carry|Carry one weight at your side. Walk upright without leaning, switching hands halfway.
+Farmer Hold|Stand still with a weight in each hand. Maintain a tall posture and steady grip.
+@Cables|Triceps|extension|reps|1|low
+Cable Overhead Extension|Face away from a high rope attachment. Straighten elbows overhead and return without arching.
+Reverse-Grip Pushdown|Take an underhand grip on a high bar. Extend elbows at your sides and release slowly.
+@Machines|Triceps|extension|reps|1|low
+Machine Triceps Extension|Set elbows on the pad. Extend forearms against the handles and return slowly.
+@Machines|Biceps|curl|reps|1|low
+Machine Biceps Curl|Align elbows with the pivot. Curl handles toward shoulders and release slowly.
+@Bodyweight|Core|plank|seconds|1|low
+Knee Plank|Rest on forearms and knees. Hold shoulders, hips and knees in a straight line.
+High Plank|Stack shoulders over hands. Brace the trunk and hold a long line to the heels.
+@Bodyweight|Obliques|plank|seconds|2|low
+Side Plank|Support yourself on one forearm and stacked feet. Lift hips and hold, switching sides halfway.
+@Bodyweight|Core|plank|side|2|low
+Plank Shoulder Tap|From a wide high plank touch the opposite shoulder. Replace the hand without rocking.
+Plank Knee Drive|Start in a high plank. Bring one knee slowly toward the chest and extend back.
+@Bodyweight|Core|stability|side|1|low
+Dead Bug|Lie on your back with hips and knees bent. Extend opposite arm and leg without lifting the waist.
+Bird Dog|From all fours reach opposite arm and leg long. Pause with level hips and return.
+Heel Slide|Lie with knees bent. Slide one heel away while keeping the pelvis still and draw it back.
+Supine Toe Tap|Lie with shins parallel to the floor. Lower one foot to tap the floor and return.
+@Bodyweight|Abs|flexion|reps|1|low
+Reverse Crunch|Lie with knees bent above hips. Curl the pelvis slightly off the floor and lower slowly.
+Bent-Knee Curl-Up|Lie with knees bent and hands on thighs. Slide hands toward knees as shoulders lift and lower.
+@Bodyweight|Obliques|rotation|side|1|low
+Heel Touch|Lie with knees bent and shoulders slightly raised. Reach sideways toward each heel in turn.
+Standing Cross Crunch|Stand tall and bring one knee toward the opposite elbow. Return upright before switching.
+@Bodyweight|Lower Back|extension|reps|1|low
+Prone Back Extension|Lie face down with hands by your sides. Lift chest slightly with a long neck and lower.
+@Bodyweight|Core|stability|seconds|2|low
+Hollow Hold|Lie on your back and lift shoulders. Extend legs only as far as the low back stays supported.
+Bear Hover|Set hands under shoulders and knees under hips. Lift knees just off the floor and hold.
+@Cables|Obliques|rotation|side|2|low
+Cable Wood Chop|Stand sideways to a high pulley. Rotate through hips and trunk to pull diagonally down.
+Cable Lift|Stand beside a low pulley. Draw the handle across your body toward the opposite shoulder.
+Cable Pallof Press|Stand side-on to a chest-height cable. Press straight ahead while resisting rotation.
+@Stability ball|Core|stability|reps|2|low
+Stability Ball Rollout|Kneel with forearms on the ball. Roll forward a short distance without arching and return.
+Stability Ball Crunch|Support the back on the ball with feet planted. Curl ribs toward hips and return.
+@Resistance bands|Back|row|reps|1|low
+Band Row|Secure a band at chest height. Step back, pull elbows toward ribs and release slowly.
+Band Pull-Apart|Hold a light band straight ahead. Spread hands until the band approaches your chest and return.
+Band Lat Pulldown|Use a secure overhead anchor. Draw elbows down toward your ribs and return slowly.
+@Resistance bands|Chest|bench-press|reps|1|low
+Band Chest Press|Pass the band across your upper back. Press both hands forward and control the return.
+@Resistance bands|Shoulders|overhead|reps|1|low
+Band Shoulder Press|Stand on the band with hands at shoulders. Press upward without leaning and lower.
+Band Lateral Raise|Stand on the middle of the band. Raise arms out to shoulder level and lower.
+Band External Rotation|Hold a light band with elbows tucked. Spread the hands by rotating forearms outward.
+@Resistance bands|Biceps|curl|reps|1|low
+Band Curl|Stand on the band palms up. Curl toward shoulders with elbows still and lower.
+@Resistance bands|Triceps|extension|reps|1|low
+Band Pressdown|Secure the band overhead. Straighten elbows beside the ribs and return.
+@Resistance bands|Glutes|hip|side|1|low
+Band Side Step|Place a loop above knees. Take small sideways steps keeping knees aligned with toes.
+Band Kickback|Loop a band around ankles. Move one leg back without tilting the pelvis and return.
+@Resistance bands|Glutes|bridge|reps|1|low
+Band Bridge|Lie with a loop above knees. Maintain gentle outward pressure as you lift and lower hips.
+@Resistance bands|Quadriceps|squat|reps|1|low
+Band Squat|Stand on a long band with ends at shoulders. Sit back and stand against resistance.
+@Resistance bands|Hamstrings|deadlift|reps|1|low
+Band Good Morning|Stand on the band and hold ends at shoulders. Hinge at hips, then squeeze glutes to rise.
+@Resistance bands|Obliques|stability|side|1|low
+Band Pallof Press|Stand beside a secure chest-height anchor. Press hands forward while resisting the sideways pull.
+@Kettlebells|Quadriceps|squat|reps|1|low
+Kettlebell Goblet Squat|Hold the bell by its horns near the sternum. Sit between feet and drive up.
+@Kettlebells|Back|row|side|1|low
+Kettlebell Row|Brace one forearm on the lead thigh. Row the bell toward the opposite hip on the working side.
+@Kettlebells|Shoulders|overhead|side|2|low
+Kettlebell Strict Press|Start with the bell resting against the forearm at shoulder level. Press up and lower to the rack.
+Kettlebell Halo|Hold a light bell by the horns. Circle slowly around the head without moving the ribs.
+@Kettlebells|Core|carry|seconds|2|low
+Kettlebell Rack Carry|Rest the bell at one shoulder. Walk tall with steady steps, switching sides halfway.
+@Chair|Hip Flexors|march|seconds|1|low
+Seated March|Sit tall on a fixed chair. Lift and lower alternating knees without leaning back.
+@Chair|Quadriceps|extension|side|1|low
+Seated Knee Extension|Sit with thighs supported. Straighten one knee, pause and lower the foot.
+@Chair|Shoulders|mobility|seconds|1|low
+Seated Arm Circles|Sit tall and reach arms outward. Trace small slow circles, reversing halfway.
+Seated Overhead Reach|Sit upright. Reach one arm toward the ceiling and lower before changing sides.
+Seated Punches|Sit with hands near chest. Reach alternate fists forward without snapping elbows.
+@Chair|Core|mobility|seconds|1|low
+Seated Trunk Turn|Sit with feet planted. Turn ribs slowly each way while keeping hips still.
+Seated Side Bend|Sit evenly on both hips. Slide a hand down the side of the chair and return upright.
+Seated Pelvic Tilt|Sit toward the front of the seat. Gently roll the pelvis forward and backward.
+@Chair|Glutes|balance|seconds|1|low
+Supported Single-Leg Stand|Grip a sturdy chair. Float one foot just clear of the floor, changing sides halfway.
+Supported Weight Shift|Hold a fixed chair. Transfer weight between feet slowly without lifting heels.
+Supported Hip Extension|Hold the chair upright. Reach one leg behind you without arching, alternating sides.
+Supported Hip Abduction|Hold a stable chair. Slide one leg out sideways and back, alternating legs.
+Supported Tandem Stand|Hold a chair beside you. Stand with one foot ahead of the other and switch halfway.
+@Chair|Calves|mobility|seconds|1|low
+Seated Ankle Circles|Sit with one foot off the floor. Slowly circle the ankle both ways and switch feet.
+@Wall|Shoulders|mobility|seconds|1|low
+Wall Slide|Face a wall with forearms resting on it. Slide arms up without shrugging and return.
+Wall Angel|Stand with your back against the wall. Glide bent arms upward within comfortable range.
+@Wall|Calves|stretch|seconds|1|low
+Wall Calf Stretch|Brace hands against a wall. Step one foot back and keep its heel down, switching halfway.
+Ankle Rock|Face a wall in a short split stance. Guide the front knee toward the wall over the toes, then switch.
+@Bodyweight|Shoulders|mobility|seconds|1|low
+Arm Circles|Extend arms sideways. Make gradually larger circles and reverse halfway.
+Shoulder Rolls|Stand tall. Lift shoulders gently, roll them back and relax them down.
+Shoulder Cross-Body Stretch|Draw one upper arm across the chest using the other hand above the elbow and switch halfway.
+Overhead Triceps Stretch|Bend one elbow overhead. Steady it gently with the opposite hand and change sides.
+@Bodyweight|Chest|stretch|seconds|1|low
+Chest Opener Stretch|Bring hands behind hips. Widen collarbones and lift the chest without flaring ribs.
+@Bodyweight|Back|mobility|seconds|1|low
+Cat-Cow Stretch|From all fours round the spine gently then open the chest as the pelvis tips forward.
+Child's Pose|Kneel and settle hips toward heels. Reach arms forward and relax the neck.
+Thoracic Spine Rotation|On all fours place a hand behind the head. Rotate that elbow toward the ceiling and switch halfway.
+Open Book|Lie on your side with bent knees stacked. Open the top arm behind you, following with your eyes, then switch.
+Thread the Needle|From all fours slide one arm under the other. Lower the shoulder gently and switch halfway.
+Standing Torso Rotation|Stand with arms folded. Turn the ribs gently from side to side without forcing range.
+@Bodyweight|Glutes|mobility|seconds|1|low
+Hip Circles|Stand with feet apart and hands at hips. Trace small circles with the pelvis in both directions.
+Supine Figure Four|Lie with one ankle crossed over the other thigh. Draw the supporting thigh closer and switch.
+Hip Switches|Sit with knees bent and feet apart. Roll both knees slowly side to side.
+@Bodyweight|Glutes|stretch|seconds|2|low
+Pigeon Pose|From all fours bring one bent leg forward and slide the other back. Support your hips and change sides without knee pressure.
+Deep Squat Hold|Lower toward a comfortable squat depth. Stay balanced over whole feet and rise slowly.
+@Bodyweight|Hamstrings|stretch|seconds|1|low
+Hamstring Stretch|Lie on your back holding behind one thigh. Gently straighten that knee then switch sides.
+Standing Hamstring Hinge|Set one heel forward with toes up. Hinge over that leg with a long spine and switch.
+@Bodyweight|Hip Flexors|stretch|seconds|1|low
+Hip Flexor Stretch|Half kneel with pelvis gently tucked. Shift forward slightly and change legs halfway.
+Standing Hip Flexor Stretch|Take a staggered stance. Tuck the pelvis gently and straighten the rear leg, then switch.
+@Bodyweight|Adductors|stretch|seconds|1|low
+Butterfly Stretch|Sit with soles together. Let knees settle outward without pushing and lengthen the spine.
+Adductor Rock Back|From all fours extend one leg sideways. Rock hips back gently, then switch legs.
+@Bodyweight|Full Body|mobility|seconds|2|low
+World's Greatest Stretch|Step into a long lunge with hands inside the foot. Rotate one arm upward, return and switch.
+Sun Salutation A|Stand tall, reach up, fold and step to plank. Lower knees, lift chest gently, move to downward dog and walk back.
+Warrior I Pose|Step one foot back at an angle. Bend front knee, lift arms within reach and switch halfway.
+Downward Dog|From all fours lift hips up and back. Soften knees to lengthen the spine.
+Inchworm|Hinge and bend knees to reach the floor. Walk hands to a plank and back, then stand.
+@Foam roller|Full Body|mobility|seconds|1|low
+Foam Roll – Full Body|Use hands to regulate pressure. Roll calves, thighs and upper back slowly, avoiding joints and lower spine.
+@Foam roller|Quadriceps|mobility|seconds|1|low
+Quad Foam Roll|Support yourself on forearms with roller under thighs. Roll between hips and knees without crossing joints.
+@Foam roller|Back|mobility|seconds|1|low
+Upper Back Foam Roll|Support the head with hands. Roll the upper back gently from shoulder blades to mid-back.
+@Bodyweight|Full Body|balance|seconds|1|low
+Tandem Walk|Stand beside a stable support. Walk heel to toe in a straight line, pausing between steps.
+Clock Reach|Stand near support. Tap one foot forward, sideways and back and switch feet halfway.
+Single-Leg Balance|Stand within reach of support. Lift one foot slightly and change sides halfway.
+@Bodyweight|Cardio|conditioning|seconds|1|low
+Step Touch|Step sideways and tap the trailing toes beside the lead foot. Reverse smoothly.
+Low-Impact Jack|Step one foot out while sweeping arms upward. Return and alternate without jumping.
+Standing Knee Lift|Stand upright. Lift one knee toward both hands and alternate in a steady rhythm.
+Heel Dig|Tap one heel ahead with toes lifted. Return and alternate with easy arm swings.
+Shadow Boxing|Take a staggered stance. Alternate light straight punches, keeping elbows soft and wrists straight.
+Side Shuffle Walk|Keep knees soft. Take several quick steps sideways without crossing feet, then reverse.
+@Bodyweight|Cardio|conditioning|seconds|2|high
+Fast Feet|Stand with soft knees. Lift feet rapidly in small alternating steps and slow down gradually.
+Lateral Shuffle|Lower hips slightly. Push sideways in quick short steps and brake before reversing.
+Bear Crawl|Hover knees under hips. Move opposite hand and foot forward together while keeping hips low.
+@Bodyweight|Quadriceps|jump|reps|2|high
+Broad Jump|Hinge with arms back. Jump forward and land softly on both feet, resetting fully.
+Pogo Jump|Stand tall with soft knees. Bounce a few centimeters from both ankles with quiet landings.
+Lateral Bound|Push sideways off one foot. Land on the opposite foot, stabilize and reverse.
+@Bodyweight|Quadriceps|jump|reps|3|high
+Reactive Jump|Start with a small two-foot hop. Rebound once quickly then hold a balanced landing.
+Tuck Jump|Dip slightly and jump vertically. Bring knees up and extend legs for a soft landing.
+@Box|Quadriceps|jump|side|3|high
+Single Leg Box Jump|Use a low stable box. Jump from one foot, stick the landing on that foot and step down.
+@Cones|Cardio|agility|seconds|2|high
+Cone Drills (5-10-5)|Start between two cones five yards away. Run five yards, reverse for ten and return to center under control.
+Cone Weave|Set a spaced line of cones. Run a curved path between them and walk back outside the line.
+@Medicine ball|Chest|throw|reps|2|low
+Med Ball Chest Pass|Face a throwing wall with a light ball at chest height. Push straight ahead and let it drop before resetting.
+@Medicine ball|Full Body|throw|reps|2|high
+Medicine Ball Slam|Use a non-bouncing slam ball. Lift overhead, drive toward clear floor and squat to retrieve.
+Rotational Medicine Ball Throw|Stand side-on to a throwing wall. Pivot hips and release the ball sideways, alternating sides.
+@Battle ropes|Cardio|conditioning|seconds|2|low
+Battle Rope Waves|Hold one end in each hand with knees soft. Make small simultaneous waves without shrugging.
+@Barbell|Full Body|power|reps|3|high
+Power Clean|With coaching, push through the floor and extend hips quickly. Receive the bar on front shoulders in a partial squat.
+Hang Snatch|With coaching, start above knees in a wide grip. Extend hips and receive a light bar overhead with stable shoulders.
+@Cardio equipment|Cardio|rowing|seconds|2|low
+Rowing Machine Sprint|Secure feet and start with easy strokes. Accelerate the leg drive for a short burst, then ease off.
+@Cardio equipment|Cardio|walking|seconds|1|low
+Treadmill Walk|Attach the safety clip. Start slowly, walk in the middle of the belt and slow before stopping.
+Incline Treadmill Walk|Set a comfortable walk before adding a small incline. Maintain short steps and lower the grade to finish.
+@Cardio equipment|Cardio|running|seconds|2|high
+Treadmill Run|Attach the safety clip and walk first. Build to a controlled run and gradually slow down.
+Treadmill Run/Walk|Start walking with the safety clip attached. Alternate short gentle jogs with longer walking recoveries.
+@Bodyweight|Cardio|running|metres|3|high
+Sprint 40m|Mark a clear straight lane with run-out space. Accelerate smoothly to the marker and slow gradually beyond it.
+@Bodyweight|Cardio|outdoor|seconds|2|high
+Hill Running|Choose a gradual slope. Run up with short steps and walk back down to recover.
+Beach Volleyball|Check the sand for debris. Alternate passing and serving with soft knees and take regular breaks.
+Pickleball|Warm up with short rallies. Move toward each shot with small steps and recover to center.
+@Bodyweight|Cardio|outdoor|seconds|1|low
+Water Walking|In a supervised shallow pool walk through the water upright. Turn slowly and retrace your steps.
+@Cardio equipment|Cardio|cycling|seconds|1|low
+Recumbent Cycling|Set the seat so the knee stays slightly bent at full reach. Pedal smoothly with the back supported.
+@Bodyweight|Core|breathing|seconds|1|low
+Standing Breathing|Stand comfortably with relaxed shoulders. Inhale into the lower ribs and exhale slowly without straining.
+@Chair|Core|breathing|seconds|1|low
+Seated Breathing|Rest hands on lower ribs while seated upright. Breathe in gently and let the shoulders soften as you exhale.

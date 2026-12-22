@@ -30,6 +30,16 @@ final class WorkoutSession {
     var completedAt: Date?
     @Attribute var estimatedCaloriesBurned: Double = 0.0
 
+    // Optional for stores created before Phase 13. Only explicit pending rows are retried.
+    var healthWorkoutID: UUID?
+    var healthSource: String?
+    var healthPending: Bool?
+    var healthCategory: String?
+    var measuredKcal: Double?
+    var activeKcal: Double { measuredKcal ?? estimatedCaloriesBurned }
+    var measuredMeters: Double?
+    var averageBPM: Double?
+    var lastWatchEvent: UUID?
     var savedWorkoutName: String?
     var template: WorkoutTemplate?
     /// ID of the WorkoutPlan this session was started from (nil for free workouts)

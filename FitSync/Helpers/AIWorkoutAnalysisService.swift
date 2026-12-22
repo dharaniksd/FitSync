@@ -473,7 +473,7 @@ final class AIWorkoutAnalysisService {
         case .muscleGain: theme = String(localized: "Prioritize repeatable working sets with a full range of motion.")
         case .endurance: theme = String(localized: "Use a steady pace you can sustain throughout the session.")
         case .weightLoss: theme = String(localized: "Choose a repeatable mix of movement and resistance work.")
-        case .overallFitness: theme = String(localized: "Mix familiar movements from different muscle groups.")
+        case .overallFitness, .maintainFitness: theme = String(localized: "Mix familiar movements from different muscle groups.")
         case .athleticPerformance: theme = String(localized: "Practice your sport’s movement patterns while fresh.")
         case .flexibility: theme = String(localized: "Choose gentle mobility work within a comfortable range.")
         case .bodyRecomposition: theme = String(localized: "Prioritize consistent resistance work and track your reps.")

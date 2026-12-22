@@ -9,7 +9,11 @@ import Testing
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: folder) }
     func openStore() throws -> ModelContainer {
-        let schema = Schema([WorkoutSession.self, WorkoutPlan.self, WorkoutTemplate.self, LibrarySeed.self])
+        let schema = Schema([
+            Exercise.self, ExerciseMedia.self, SessionExercise.self, SetEntry.self,
+            WorkoutSession.self, WorkoutPlan.self, PlanWeek.self, PlanDay.self, PlanExerciseEntry.self,
+            WorkoutTemplate.self, TemplateItem.self, LibrarySeed.self, PersonalRecord.self, WorkoutStats.self
+        ])
         let config = ModelConfiguration(schema: schema, url: folder.appendingPathComponent("library.store"), cloudKitDatabase: .none)
         return try ModelContainer(for: schema, configurations: [config])
     }

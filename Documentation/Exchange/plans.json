@@ -1,0 +1,39 @@
+{
+  "format": "FitSync",
+  "version": 1,
+  "type": "plans",
+  "units": "kg",
+  "payload": {
+    "plans": [
+      {
+        "title": "Foundation",
+        "description": "Three weeks of practice",
+        "goal": "Strength",
+        "level": "Beginner",
+        "duration": "3 Weeks",
+        "weeks": [
+          {
+            "focus": "Technique",
+            "days": [
+              {
+                "weekday": 2,
+                "label": "Upper",
+                "items": [
+                  {
+                    "exercise": {
+                      "name": "Bench Press"
+                    },
+                    "sets": 3,
+                    "reps": "8-10",
+                    "restSeconds": 90,
+                    "weight": 22.5
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

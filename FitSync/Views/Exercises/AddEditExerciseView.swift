@@ -9,6 +9,10 @@ struct AddEditExerciseView: View {
     // nil = add mode, non-nil = edit mode
     var exercise: Exercise?
 
+    @Query private var library: [Exercise]
+    @State private var loaded = false
+    @State private var duplicate: Exercise?
+    @State private var saveFailed = false
     @State private var name = ""
     @State private var primaryMuscle = ""
     @State private var equipment = ""
@@ -24,29 +28,36 @@ struct AddEditExerciseView: View {
     @State private var showingAddVideo = false
 
     private var isEditing: Bool { exercise != nil }
-    private var isValid: Bool { !name.trimmingCharacters(in: .whitespaces).isEmpty }
+    private var isValid: Bool { Self.validName(name) }
+
+    static func validName(_ name: String) -> Bool {
+        !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
 
     var body: some View {
         NavigationStack {
             Form {
                 // MARK: Basic info
                 Section("Exercise Info") {
-                    TextField("Name", text: $name)
+                    TextField("Exercise name", text: $name, axis: .vertical)
+                        .performanceInput("Name", error: !name.isEmpty && !isValid ? Text("Enter an exercise name.") : nil)
                     Picker("Type", selection: $exerciseType) {
                         ForEach(ExerciseType.allCases, id: \.self) { type in
                             Label(type.displayName, systemImage: type.systemImage)
                                 .tag(type)
                         }
                     }
-                    .pickerStyle(.segmented)
-                    if exerciseType == .strength {
-                        TextField("Primary Muscle (e.g. Chest)", text: $primaryMuscle)
-                        TextField("Equipment (e.g. Barbell)", text: $equipment)
-                    } else {
-                        TextField("Category (e.g. Cardio)", text: $primaryMuscle)
-                        TextField("Equipment (e.g. Treadmill)", text: $equipment)
-                    }
+                    .performanceSegments()
+                    ExerciseAttributePicker(
+                        title: exerciseType == .strength ? "Primary muscle" : "Category",
+                        symbol: exerciseType.systemImage, value: $primaryMuscle,
+                        options: library.filter { $0.exerciseType == exerciseType }.map(\.primaryMuscle)
+                            + (exerciseType == .strength ? MuscleGroup.allCases.filter { $0 != .cardio }.map(\.rawValue) : ["Cardio"])
+                    )
+                    ExerciseAttributePicker(title: "Equipment", symbol: "dumbbell", value: $equipment,
+                                            options: library.map(\.equipment) + ["Bodyweight", "Barbell", "Dumbbell", "Machine", "Cable"])
                 }
+                .listRowBackground(Performance.Ink.surface)
 
                 Section("Instructions") {
                     TextEditor(text: $instructions)
@@ -90,7 +101,8 @@ struct AddEditExerciseView: View {
                     }
                 }
             }
-            .navigationTitle(isEditing ? "Edit Exercise" : "New Exercise")
+            .performanceList()
+            .navigationTitle(isEditing ? "Edit Exercise" : "Add Exercise")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -100,6 +112,13 @@ struct AddEditExerciseView: View {
                     Button("Save") { save() }
                         .disabled(!isValid)
                 }
+            }
+            .alert("A similar exercise exists", isPresented: Binding(get: { duplicate != nil }, set: { if !$0 { duplicate = nil } })) {
+                Button("Use Existing") { dismiss() }
+                Button("Keep Separate") { save(allowDuplicate: true) }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                if let duplicate { Text("\(duplicate.name) · \(duplicate.equipment). Use the existing entry or keep a separate variation.") }
             }
             .alert("Add Image URL", isPresented: $showingAddImage) {
                 TextField("https://example.com/image.jpg", text: $newRemoteImageURL)
@@ -127,7 +146,14 @@ struct AddEditExerciseView: View {
             } message: {
                 Text("Paste a YouTube URL or video ID.")
             }
-            .onAppear { populateFields() }
+            .alert("Couldn’t save exercise. Try again.", isPresented: $saveFailed) {
+                Button("OK", role: .cancel) {}
+            }
+            .onAppear {
+                guard !loaded else { return }
+                loaded = true
+                populateFields()
+            }
         }
     }
 
@@ -160,16 +186,36 @@ struct AddEditExerciseView: View {
 
     // MARK: – Save
 
-    private func save() {
-        let trimmedName = name.trimmingCharacters(in: .whitespaces)
+    private func save(allowDuplicate: Bool = false) {
+        if !allowDuplicate, exercise?.name != name,
+           let match = library.first(where: { $0.id != exercise?.id && $0.redirectID == nil && ExerciseRegistry.key($0.name) == ExerciseRegistry.key(name) }) {
+            duplicate = match
+            return
+        }
+        let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedName.isEmpty else { return }
 
+        var removedPhotos: [String] = []
+        do {
+            try LibraryWrite.save(in: context) {
+                applyChanges(trimmedName: trimmedName, removedPhotos: &removedPhotos)
+            }
+            // Preserve the original files if SwiftData rolls the edit back.
+            for file in removedPhotos { MediaHelper.deleteFile(named: file) }
+            dismiss()
+        } catch {
+            saveFailed = true
+        }
+    }
+
+    private func applyChanges(trimmedName: String, removedPhotos: inout [String]) {
         let ex: Exercise
         if let existing = exercise {
             ex = existing
             ex.name = trimmedName
-            ex.primaryMuscle = primaryMuscle.trimmingCharacters(in: .whitespaces)
-            ex.equipment = equipment.trimmingCharacters(in: .whitespaces)
+            // Keep imported values verbatim when editing unrelated fields.
+            if ex.primaryMuscle != primaryMuscle { ex.primaryMuscle = primaryMuscle }
+            if ex.equipment != equipment { ex.equipment = equipment }
             ex.instructions = instructions.trimmingCharacters(in: .whitespaces)
             ex.exerciseType = exerciseType
 
@@ -177,7 +223,7 @@ struct AddEditExerciseView: View {
             let keepIds = Set(mediaItems.compactMap { $0.originalId })
             for m in ex.media where !keepIds.contains(m.id) {
                 if m.type == .localImage {
-                    MediaHelper.deleteFile(named: m.value)
+                    removedPhotos.append(m.value)
                 }
                 context.delete(m)
             }
@@ -204,9 +250,37 @@ struct AddEditExerciseView: View {
                 context.insert(m)
             }
         }
+    }
+}
 
-        try? context.save()
-        dismiss()
+private struct ExerciseAttributePicker: View {
+    let title: LocalizedStringKey
+    let symbol: String
+    @Binding var value: String
+    let options: [String]
+    @State private var presented = false
+
+    var body: some View {
+        Button {
+            presented = true
+        } label: {
+            VStack(alignment: .leading, spacing: Performance.Space.xxs) {
+                Label(title, systemImage: symbol).font(.footnote).foregroundStyle(Performance.Ink.secondary)
+                HStack {
+                    if value.isEmpty { Text("Choose").foregroundStyle(Performance.Ink.accentText) }
+                    else { Text(value).foregroundStyle(Performance.Ink.text) }
+                    Spacer()
+                    Image(systemName: "chevron.up.chevron.down").accessibilityHidden(true)
+                }
+            }
+            .frame(minHeight: Performance.Size.input)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .sheet(isPresented: $presented) {
+            ExerciseChoices(title: title, options: ExerciseFilter.options(options + [value]),
+                            current: value.isEmpty ? nil : value, allowsCustom: true) { value = $0 ?? "" }
+        }
     }
 }
 

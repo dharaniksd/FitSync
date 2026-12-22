@@ -18,8 +18,8 @@ struct TodayView: View {
     @Query(sort: \WorkoutTemplate.createdAt, order: .reverse) private var templates: [WorkoutTemplate]
 
 
-    private enum WorkoutPicker: Hashable {
-        case quickStart, templates
+    private enum DashboardRoute: Hashable {
+        case quickStart, templates, achievements
     }
 
     struct ExistingWorkout: Hashable {
@@ -34,13 +34,13 @@ struct TodayView: View {
 
     // MARK: - Computed properties
 
-    private var calendar: Calendar { .current }
-
-    private var todaySessions: [WorkoutSession] {
-        allSessions.filter { calendar.isDateInToday($0.date) }
+    private var suggestedRoutine: String? {
+        // Quick Start lists Monday through Saturday, with Sunday reserved for rest.
+        let index = (Calendar.current.component(.weekday, from: now) + 5) % 7
+        return PhaseThreeDay.schedule.indices.contains(index) ? PhaseThreeDay.schedule[index].title : nil
     }
-    private var activeSessions: [WorkoutSession] { allSessions.filter { !$0.isFinished } }
-    private var finishedToday: [WorkoutSession]  { todaySessions.filter { $0.isFinished } }
+
+    private var active: WorkoutSession? { allSessions.first { !$0.isFinished } }
 
     private var weekDates: [Date] { trainingWeek(containing: now) }
 
@@ -51,46 +51,27 @@ struct TodayView: View {
     var body: some View {
         NavigationStack(path: $path) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    Text(now, format: .dateTime.weekday(.wide).month(.wide).day())
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                    HomeWeek(dates: weekDates, sessions: allSessions)
-                    ActivePlanHomeCard(plan: plans.first, active: activeSessions.first,
-                                       sessions: allSessions, start: startPlannedWorkout,
-                                       quickStart: { path.append(WorkoutPicker.quickStart) })
-                    if activeSessions.isEmpty {
-                        HStack {
-                            if plans.first != nil || !finishedToday.isEmpty {
-                                Button("Quick Start") { path.append(WorkoutPicker.quickStart) }
-                                    .frame(maxWidth: .infinity)
-                            }
-                            if !templates.isEmpty {
-                                Button("Templates") { path.append(WorkoutPicker.templates) }
-                                    .frame(maxWidth: .infinity)
-                            }
-                        }
-                        .font(.headline)
-                    }
-                    WeeklySummary(dates: weekDates, sessions: allSessions, goal: weeklyGoal)
-                    DisclosureGroup {
-                        MuscleRecoveryPanel(rows: MuscleTraining.history(allSessions, now: now), now: now)
-                            .padding(.top, 10)
-                    } label: {
-                        Label("Muscle recovery", systemImage: "figure.strengthtraining.traditional")
-                            .font(.headline)
-                    }
-                    .padding()
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18))
-                    RecentActivity(sessions: Array(allSessions.lazy.filter(\.isFinished).prefix(3)))
+                VStack(alignment: .leading, spacing: Performance.Space.lg) {
+                    TodayGreeting(now: now)
+                    ActivePlanHomeCard(plan: plans.first, active: active, sessions: allSessions,
+                                       suggestedRoutine: suggestedRoutine, start: startPlannedWorkout,
+                                       quickStart: { path.append(DashboardRoute.quickStart) },
+                                       templates: templates.isEmpty ? nil : { path.append(DashboardRoute.templates) })
+                    WeeklySummary(dates: weekDates, sessions: allSessions, goal: weeklyGoal, dashboard: true)
+                    TodayRecovery(rows: MuscleTraining.history(allSessions, now: now, loggedOnly: true), now: now)
+                    TodayAwards { path.append(DashboardRoute.achievements) }
+                    RecentActivity(sessions: Array(allSessions.lazy.filter(\.isFinished).prefix(3)), dashboard: true)
                 }
                 .frame(maxWidth: 680)
-                .padding(.horizontal)
-                .padding(.bottom, 24)
+                .padding(.vertical, Performance.Space.md)
+                .padding(.horizontal, Performance.Space.lg)
                 .frame(maxWidth: .infinity)
+                .foregroundStyle(Performance.Ink.text)
+                .tint(Performance.Ink.accentText)
             }
-            .background(Color(.systemGroupedBackground))
+            .background(Performance.Ink.background.ignoresSafeArea())
             .navigationTitle("Today")
+            .navigationBarTitleDisplayMode(.inline)
             .task {
                 while !Task.isCancelled {
                     now = Date()
@@ -107,12 +88,14 @@ struct TodayView: View {
             .navigationDestination(for: PersistentIdentifier.self) { id in
                 PlanDetailView(id: id)
             }
-            .navigationDestination(for: WorkoutPicker.self) { picker in
+            .navigationDestination(for: DashboardRoute.self) { picker in
                 switch picker {
                 case .quickStart:
                     QuickStartPicker(start: startQuickWorkout)
                 case .templates:
                     TemplatePicker(onSelect: startWorkout(from:))
+                case .achievements:
+                    AwardGallery().navigationTitle("Trophy Room")
                 }
             }
             .navigationDestination(for: ExistingWorkout.self) { existing in
@@ -135,7 +118,7 @@ struct TodayView: View {
         guard let plan = plans.first else { return }
         // Keep the existing preview and confirmation when the library is incomplete.
         guard day.exercises.allSatisfy({ entry in
-            library.contains { $0.name.caseInsensitiveCompare(entry.exerciseName) == .orderedSame }
+            ExerciseRegistry.resolve(entry, in: library) != nil
         }) else {
             missingDay = day
             return
@@ -189,9 +172,7 @@ struct TodayView: View {
             // The session editor uses cardio entries for all duration-based sets.
             let timed = movement.seconds > 0
             let exercise: Exercise
-            if let existing = library.first(where: {
-                $0.name.caseInsensitiveCompare(movement.name) == .orderedSame && $0.isCardio == timed
-            }) {
+            if let existing = ExerciseRegistry.resolve(movement.name == "Incline Treadmill" ? "Incline Treadmill Walk" : movement.name, in: library) {
                 exercise = existing
             } else {
                 exercise = Exercise(name: movement.name, primaryMuscle: movement.muscle,
@@ -212,19 +193,37 @@ struct TodayView: View {
 
     private func startWorkout(from template: WorkoutTemplate) {
         startSession { session in
-            session.template = template
-            for item in template.sortedItems {
-                guard let exercise = item.exercise else { continue }
-                let se = SessionExercise(order: item.order)
-                se.session = session
-                se.exercise = exercise
-                context.insert(se)
-                guard item.defaultSets > 0 else { continue }
-                for i in 1...item.defaultSets {
-                    let entry = SetEntry(setNumber: i, reps: item.defaultReps, weight: 0)
-                    entry.sessionExercise = se
-                    context.insert(entry)
+            TemplateWorkout.populate(session, from: template, in: context)
+        }
+    }
+}
+
+@MainActor
+enum TemplateWorkout {
+    static func populate(_ session: WorkoutSession, from template: WorkoutTemplate, in context: ModelContext) {
+        session.template = template
+        for item in template.sortedItems {
+            guard let exercise = item.exercise else { continue }
+            let se = SessionExercise(order: item.order)
+            se.session = session
+            se.exercise = exercise
+            context.insert(se)
+            guard item.defaultSets > 0 else { continue }
+            se.plannedRestSeconds = item.restSeconds
+            let legacyTime = item.targetSeconds == nil && exercise.isCardio && item.defaultReps > 0
+            if legacyTime {
+                se.exerciseNotes = String(localized: "Legacy target \(item.defaultReps). Confirm its unit and enter elapsed time.")
+            } else if item.perSide == true {
+                se.exerciseNotes = String(localized: "Log the repetitions completed on each side.")
+            }
+            for i in 1...item.defaultSets {
+                let entry = SetEntry(setNumber: i, reps: legacyTime ? 0 : item.defaultReps, weight: 0, durationSeconds: item.targetSeconds ?? 0)
+                entry.fillableFields = SmartLogging.load | SmartLogging.level
+                if item.targetSeconds == nil && !legacyTime {
+                    entry.fillableFields = (entry.fillableFields ?? 0) | SmartLogging.duration
                 }
+                entry.sessionExercise = se
+                context.insert(entry)
             }
         }
     }
@@ -330,29 +329,42 @@ private struct QuickStartPicker: View {
     let start: (PhaseThreeDay?, [Exercise]) -> Void
 
     var body: some View {
-        List {
-            Button("Empty session", systemImage: "plus") { start(nil, library) }
-            Section {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: Performance.Space.md) {
+                Button("Empty session", systemImage: "plus") { start(nil, library) }
+                    .buttonStyle(PerformanceButtonStyle(kind: .primary))
+                Text("Phase 3").font(Performance.TypeStyle.section).accessibilityAddTraits(.isHeader)
+                Text("4–6 weeks · 60–75 minutes per workout · 5 strength days per week")
+                    .font(.subheadline).foregroundStyle(Performance.Ink.secondary)
                 ForEach(PhaseThreeDay.schedule, id: \.title) { day in
                     Button {
                         start(day, library)
                     } label: {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(day.title).font(.headline)
+                        VStack(alignment: .leading, spacing: Performance.Space.sm) {
+                            Label(day.title, systemImage: "play.circle.fill")
+                                .font(.headline).foregroundStyle(Performance.Ink.accentText)
+                                .fixedSize(horizontal: false, vertical: true)
                             if !day.focus.isEmpty {
-                                Text(day.focus).font(.subheadline).foregroundStyle(.secondary)
+                                Text(day.focus).font(.subheadline)
                             }
+                            Text(day.exercises.prefix(3).map(\.name).joined(separator: " · "))
+                                .font(.subheadline).foregroundStyle(Performance.Ink.secondary)
+                            Text("\(day.exercises.count) exercises").font(.footnote.weight(.semibold))
                         }
+                        .performanceCard()
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Starts this workout")
                 }
-                Text("Sunday · Rest").foregroundStyle(.secondary)
-            } header: {
-                Text("Phase 3")
-            } footer: {
-                Text("4–6 weeks · 60–75 minutes per workout · 5 strength days per week")
+                Label("Sunday · Rest", systemImage: "moon.zzz.fill")
+                    .foregroundStyle(Performance.Ink.secondary).performanceCard()
             }
+            .padding(.vertical, Performance.Space.md)
         }
-        .navigationTitle("Quick Start")
+        .performanceScreen()
+        .navigationTitle("Start Workout")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -381,7 +393,7 @@ private struct TemplatePicker: View {
                             Text(template.notes)
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
-                                .lineLimit(1)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                         Text("\(template.items.count) exercises")
                             .font(.caption)
@@ -392,7 +404,7 @@ private struct TemplatePicker: View {
             }
             .buttonStyle(.plain)
         }
-        .listStyle(.insetGrouped)
+        .performanceList()
         .overlay {
             if matches.isEmpty { ContentUnavailableView.search(text: searchText) }
         }
@@ -467,3 +479,117 @@ private struct TodayStatPill: View {
         .background(color.opacity(0.1), in: Capsule())
     }
 }
+
+private struct TodayGreeting: View {
+    let now: Date
+
+    private var greeting: Text {
+        let name = UserSettings.shared.profile?.displayName.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        switch Calendar.current.component(.hour, from: now) {
+        case 5..<12: return name.isEmpty ? Text("Good morning") : Text("Good morning, \(name)")
+        case 12..<18: return name.isEmpty ? Text("Good afternoon") : Text("Good afternoon, \(name)")
+        default: return name.isEmpty ? Text("Good evening") : Text("Good evening, \(name)")
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Performance.Space.xxs) {
+            Text(now, format: .dateTime.weekday(.wide).month(.wide).day())
+                .font(.subheadline.weight(.medium)).foregroundStyle(Performance.Ink.secondary)
+            greeting.font(Performance.TypeStyle.title).accessibilityAddTraits(.isHeader)
+        }
+    }
+}
+
+private struct TodayRecovery: View {
+    let rows: [MuscleTraining]
+    let now: Date
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Performance.Space.sm) {
+            Label("Muscle recovery", systemImage: "figure.strengthtraining.traditional")
+                .font(Performance.TypeStyle.section).accessibilityAddTraits(.isHeader)
+            if !rows.isEmpty {
+                Text("Strength training over the last 7 days")
+                    .font(.subheadline).foregroundStyle(Performance.Ink.secondary)
+            }
+            MuscleRecoveryPanel(rows: rows, now: now, dashboard: true)
+        }
+        .performanceCard()
+    }
+}
+
+#if DEBUG
+// Disposable preview records never touch the user's store or publish workout updates.
+private struct DashboardPreview: View {
+    enum Scenario { case empty, active, history, recovery, planned, resumeBar }
+    let scenario: Scenario
+    @State private var awards = AwardCenter()
+
+    var body: some View {
+        Group {
+            if scenario == .recovery {
+                ScrollView {
+                    TodayRecovery(rows: [MuscleTraining(id: "Chest", latest: .now, sets: 1, exercises: ["Bench press": 1])], now: .now)
+                        .padding()
+                }
+                .background(Performance.Ink.background)
+            } else {
+                Group {
+                    if scenario == .resumeBar {
+                        TabView {
+                            NavigationStack { AwardGallery().navigationTitle("Trophy Room") }
+                                .modifier(WorkoutBar())
+                                .tabItem { Label("Today", systemImage: "house.fill") }
+                        }
+                    } else {
+                        RootView()
+                    }
+                }
+                    .environment(awards)
+                    .modelContainer(for: [WorkoutSession.self, WorkoutTemplate.self, Exercise.self, WorkoutPlan.self,
+                                          AttendanceRecord.self, PersonalRecord.self, WorkoutStats.self, WorkoutGoal.self,
+                                          Achievement.self, AwardArchive.self, LibrarySeed.self], inMemory: true) { result in
+                        guard case .success(let container) = result else { return }
+                        if scenario == .planned {
+                            let plan = WorkoutPlan(title: "Strength", description: "", goal: .overallFitness,
+                                                   expertise: .beginner, duration: .threeWeeks)
+                            plan.isActive = true
+                            let week = PlanWeek(weekNumber: 1, focus: "")
+                            let day = PlanDay(weekday: 2, label: "Upper body")
+                            day.exercises = [PlanExerciseEntry(exerciseName: "Bench press", sets: 3, reps: "8")]
+                            week.days = [day]
+                            plan.weeks = [week]
+                            container.mainContext.insert(plan)
+                            try? container.mainContext.save()
+                        } else if scenario != .empty {
+                            let session = WorkoutSession(isFinished: scenario == .history)
+                            container.mainContext.insert(session)
+                            let entry = SessionExercise()
+                            entry.exercise = Exercise(name: "Bench press", primaryMuscle: "Chest")
+                            let set = SetEntry(reps: 8)
+                            set.isLogged = true
+                            entry.sets = [set]
+                            session.sessionExercises = [entry]
+                            try? container.mainContext.save()
+                        }
+                        Task { await awards.refresh(container) }
+                    }
+            }
+        }
+    }
+}
+
+#Preview("Today · New") { DashboardPreview(scenario: .empty).preferredColorScheme(.light) }
+#Preview("Today · Active") { DashboardPreview(scenario: .active).preferredColorScheme(.dark) }
+#Preview("Today · Returning") { DashboardPreview(scenario: .history).preferredColorScheme(.light) }
+#Preview("Today · Compact AX3") {
+    DashboardPreview(scenario: .empty).frame(width: 320).dynamicTypeSize(.accessibility3).preferredColorScheme(.dark)
+}
+#Preview("Today · Recovery") { DashboardPreview(scenario: .recovery).preferredColorScheme(.dark) }
+#Preview("Today · Plan") { DashboardPreview(scenario: .planned).preferredColorScheme(.light) }
+#Preview("Today · Resume bar") { DashboardPreview(scenario: .resumeBar).preferredColorScheme(.dark) }
+#Preview("Today · Recovery AX3") {
+    DashboardPreview(scenario: .recovery).dynamicTypeSize(.accessibility3).preferredColorScheme(.light)
+}
+#endif

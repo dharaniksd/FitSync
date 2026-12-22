@@ -1,5 +1,6 @@
 """Project versioning and signing checks for deploy-testflight.sh."""
 import datetime
+import json
 from pathlib import Path
 import plistlib
 import re
@@ -16,8 +17,19 @@ def require(condition, message):
         raise SystemExit(message)
 
 
+data = json.loads(subprocess.check_output(["plutil", "-convert", "json", "-o", "-", str(project)]))
+objects = data["objects"]
+configurations = {}
+for target_id in objects[data["rootObject"]]["targets"]:
+    target = objects[target_id]
+    if target.get("productType") in ("com.apple.product-type.application",
+                                     "com.apple.product-type.app-extension"):
+        for config_id in objects[target["buildConfigurationList"]]["buildConfigurations"]:
+            configurations[config_id] = objects[config_id]["buildSettings"]
+
+
 def settings(key, count=None):
-    values = re.findall(r"^\s*" + key + r" = ([^;]+);", source, re.M)
+    values = [config[key] for config in configurations.values() if key in config]
     require(values and (count is None or len(values) == count), f"Unexpected {key} settings")
     return set(values)
 
@@ -87,9 +99,14 @@ if action == "prepare":
     print(version, int(current) + 1)
 elif action == "increment":
     require(int(current) + 1 == int(args[0]), "Build changed during deployment")
-    updated = source.replace(f"CURRENT_PROJECT_VERSION = {current};",
-                             f"CURRENT_PROJECT_VERSION = {args[0]};")
-    require(updated.count(f"CURRENT_PROJECT_VERSION = {args[0]};") == 6, "Unexpected build settings")
+    # Preserve Xcode's formatting and leave test targets at their own build number.
+    updated = source
+    for config_id in configurations:
+        pattern = (rf"^([ \t]*{re.escape(config_id)}\b[^\n]* = \{{\n"
+                   rf"(?:(?!^[ \t]*\}};).)*?CURRENT_PROJECT_VERSION = ){current};")
+        updated, count = re.subn(pattern, lambda match: match[1] + args[0] + ";",
+                                 updated, flags=re.M | re.S)
+        require(count == 1, f"Unexpected build setting in {config_id}")
     with tempfile.NamedTemporaryFile(dir=project.parent, delete=False) as temp:
         temp.write(updated.encode())
     path = Path(temp.name)

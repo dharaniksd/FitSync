@@ -1,3 +1,4 @@
+import Charts
 import SwiftUI
 import SwiftData
 
@@ -9,7 +10,7 @@ struct ExerciseStatsView: View {
     @State private var settings = UserSettings.shared
 
     private var personalRecord: PersonalRecord? {
-        personalRecords.first { $0.exerciseId == exercise.id }
+        personalRecords.filter { $0.exerciseId == exercise.id }.max { ($0.maxWeight, $0.maxReps) < ($1.maxWeight, $1.maxReps) }
     }
 
     private var recentStats: [WorkoutStats] {
@@ -37,7 +38,7 @@ struct ExerciseStatsView: View {
                     Label("Personal Record", systemImage: "star.fill")
                         .foregroundStyle(.orange)
                         .font(.subheadline.bold())
-                    Text(pr.statsFormatted())
+                    Text("\(WeightUnit.kg.convert(pr.maxWeight, to: settings.weightUnit), format: .number) \(settings.weightUnit.rawValue) × \(pr.maxReps)")
                         .font(.title3.bold())
                     Text("Achieved: \(pr.achievedDate.formatted(date: .abbreviated, time: .omitted))")
                         .font(.caption)
@@ -54,7 +55,7 @@ struct ExerciseStatsView: View {
                             Text("Avg Volume (7d)")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
-                            Text(String(format: "%.0f %@", avgVolumeLastWeek, settings.weightUnit.rawValue))
+                            Text("\(WeightUnit.kg.convert(avgVolumeLastWeek, to: settings.weightUnit), format: .number) \(settings.weightUnit.rawValue)")
                                 .font(.headline)
                         }
                         Spacer()
@@ -62,26 +63,20 @@ struct ExerciseStatsView: View {
                             Text("Last Session")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
-                            Text(recentStats.last?.volumeFormatted() ?? "—")
+                            Text("\(WeightUnit.kg.convert(recentStats.last?.totalVolume ?? 0, to: settings.weightUnit), format: .number) \(settings.weightUnit.rawValue)")
                                 .font(.headline)
                         }
                     }
 
-                    // Mini chart data
-                    HStack(alignment: .bottom, spacing: 4) {
-                        ForEach(recentStats) { stat in
-                            VStack(spacing: 4) {
-                                RoundedRectangle(cornerRadius: 4)
-                                    .fill(Color.accentColor)
-                                    .frame(height: max(10, min(80, CGFloat(stat.totalVolume / 10))))
-                                Text(stat.recordedDate.formatted(date: .abbreviated, time: .omitted))
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
+                    Chart(recentStats) { stat in
+                        let volume = WeightUnit.kg.convert(stat.totalVolume, to: settings.weightUnit)
+                        BarMark(x: .value("Date", stat.recordedDate), y: .value("Volume", volume))
+                            .foregroundStyle(Performance.Ink.analytics)
+                            .accessibilityLabel(Text(stat.recordedDate, style: .date))
+                            .accessibilityValue(Text("\(volume, format: .number) \(settings.weightUnit.rawValue)"))
                     }
-                    .frame(height: 100)
-                    .padding(.vertical, 8)
+                    .chartYAxisLabel(settings.weightUnit.rawValue)
+                    .frame(height: 150)
                 }
                 .padding(.vertical, 8)
             } else {

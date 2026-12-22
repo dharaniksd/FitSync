@@ -1,0 +1,41 @@
+# Exercise families
+
+Family membership helps browsing. Records remain keyed by exercise UUID. Some groups describe a training activity rather than an interchangeable technique.
+
+- adduction — Side-Lying Hip Adduction, Hip Adduction Machine
+- agility — Cone Drills (5-10-5), Cone Weave
+- balance — Supported Single-Leg Stand, Supported Weight Shift, Supported Hip Extension, Supported Hip Abduction, Supported Tandem Stand, Tandem Walk, Clock Reach, Single-Leg Balance
+- bench-press — Bench Press, Close-Grip Bench Press, Decline Bench Press, Incline Bench Press, Incline Dumbbell Press, Machine Chest Press, Dumbbell Bench Press, Dumbbell Squeeze Press, Dumbbell Floor Press, Standing Cable Chest Press, Suspension Chest Press, Band Chest Press
+- breathing — Standing Breathing, Seated Breathing
+- bridge — Single-Leg Glute Bridge, Glute Bridge March, Donkey Kick, Fire Hydrant, Side-Lying Hip Abduction, Clamshell, Band Bridge
+- calf-raise — Seated Calf Raise, Standing Calf Raise, Leg Press Calf Raise, Supported Heel Raise, Seated Heel Raise, Seated Toe Raise
+- carry — Suitcase Carry, Farmer Hold, Kettlebell Rack Carry
+- conditioning — Step Touch, Low-Impact Jack, Standing Knee Lift, Heel Dig, Shadow Boxing, Side Shuffle Walk, Fast Feet, Lateral Shuffle, Bear Crawl, Battle Rope Waves
+- curl — Zottman Curl, Cross-Body Hammer Curl, Reverse Barbell Curl, Machine Biceps Curl, Band Curl
+- deadlift — Deadlift, Romanian Deadlift, Sumo Deadlift, Barbell Rack Pull, Trap Bar Deadlift, Dumbbell Romanian Deadlift, Dumbbell Deadlift, Single-Leg Romanian Deadlift, Kickstand Deadlift, Kettlebell Deadlift, Band Good Morning
+- extension — Cable Overhead Extension, Reverse-Grip Pushdown, Machine Triceps Extension, Prone Back Extension, Band Pressdown, Seated Knee Extension
+- flexion — Reverse Crunch, Bent-Knee Curl-Up
+- fly — Low Cable Fly, High Cable Fly
+- hip — Hip Abduction Machine, Glute Drive Machine, Band Side Step, Band Kickback
+- jump — Broad Jump, Pogo Jump, Lateral Bound, Reactive Jump, Tuck Jump, Single Leg Box Jump
+- leg-curl — Lying Leg Curl, Seated Leg Curl, Hamstring Walkout, Stability Ball Leg Curl
+- lunge — Reverse Lunge, Lateral Lunge, Split Squat, Curtsy Lunge, Walking Lunge, Cossack Squat, Dumbbell Reverse Lunge, Dumbbell Split Squat, Dumbbell Lateral Lunge
+- mobility — Seated Arm Circles, Seated Overhead Reach, Seated Punches, Seated Trunk Turn, Seated Side Bend, Seated Pelvic Tilt, Seated Ankle Circles, Wall Slide, Wall Angel, Arm Circles, Shoulder Rolls, Shoulder Cross-Body Stretch, Overhead Triceps Stretch, Cat-Cow Stretch, Child's Pose, Thoracic Spine Rotation, Open Book, Thread the Needle, Standing Torso Rotation, Hip Circles, Supine Figure Four, Hip Switches, World's Greatest Stretch, Sun Salutation A, Warrior I Pose, Downward Dog, Inchworm, Foam Roll – Full Body, Quad Foam Roll, Upper Back Foam Roll
+- outdoor — Hill Running, Beach Volleyball, Pickleball, Water Walking
+- overhead — Machine Shoulder Press, Machine Lateral Raise, Band Shoulder Press, Band Lateral Raise, Band External Rotation, Kettlebell Strict Press, Kettlebell Halo
+- plank — Plank, Plank Jacks, Knee Plank, High Plank, Side Plank, Plank Shoulder Tap, Plank Knee Drive
+- power — Power Clean, Hang Snatch
+- pull-up — Assisted Pull-Up, Pull-Up, Weighted Pull-Up, Chin-Up, Neutral-Grip Pull-Up, Wide-Grip Pull-Up, Scapular Pull-Up, Band-Assisted Pull-Up
+- pulldown — Straight-Arm Pulldown, Underhand Pulldown
+- push-up — Push-ups, Knee Push-Up, Wall Push-Up, Incline Push-Up, Decline Push-Up, Diamond Push-Up, Wide Push-Up, Scapular Push-Up, Pike Push-Up
+- raise — Dumbbell Scaption, Dumbbell Cuban Rotation
+- rotation — Side-Lying External Rotation, Heel Touch, Standing Cross Crunch, Cable Wood Chop, Cable Lift, Cable Pallof Press
+- row — Bent Over Row, One-arm Dumbbell Row, Seated Cable Row, T-Bar Row, Suspension Row, Bent-Over Dumbbell Row, Chest-Supported Dumbbell Row, Dumbbell Pullover, Chest-Supported Machine Row, Machine High Row, Single-Arm Cable Row, Band Row, Band Pull-Apart, Band Lat Pulldown, Kettlebell Row
+- running — Running, Treadmill Run, Treadmill Run/Walk, Sprint 40m
+- squat — Barbell Back Squat, Bulgarian Split Squat, Hack Squat, Jump Squats, Squats, Bodyweight Squat, Sumo Squat, Chair Squat, Sit to Stand, Wall Sit, Goblet Squat, Dumbbell Squat, Barbell Front Squat, Zercher Squat, Box Squat, Suspension Squat, Band Squat, Kettlebell Goblet Squat
+- stability — Dead Bug, Bird Dog, Heel Slide, Supine Toe Tap, Hollow Hold, Bear Hover, Stability Ball Rollout, Stability Ball Crunch, Band Pallof Press
+- step — Step-Up, Lateral Step-Up, Dumbbell Step-Up
+- stretch — Wall Calf Stretch, Ankle Rock, Chest Opener Stretch, Pigeon Pose, Deep Squat Hold, Hamstring Stretch, Standing Hamstring Hinge, Hip Flexor Stretch, Standing Hip Flexor Stretch, Butterfly Stretch, Adductor Rock Back
+- throw — Med Ball Chest Pass, Medicine Ball Slam, Rotational Medicine Ball Throw
+- walking — Walking, Treadmill Walk, Incline Treadmill Walk
+- wrist — Wrist Curl, Reverse Wrist Curl

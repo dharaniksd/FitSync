@@ -86,10 +86,9 @@ struct CalorieBurnCalculator {
     static func totalCalories(for session: WorkoutSession) -> Double {
         let settings = UserSettings.shared
         let bodyweightKg = bodyweightInKg(settings: settings)
-        guard bodyweightKg > 20 else { return estimateFromDuration(session.duration, bodyweightKg: 75) }
+        guard bodyweightKg >= 20 else { return estimateFromDuration(session.duration, bodyweightKg: 75) }
 
         var total = 0.0
-        let weightToKg: Double = settings.weightUnit == .lb ? 0.453592 : 1.0
 
         for se in session.sessionExercises {
             let name  = se.exercise?.name ?? ""
@@ -106,7 +105,7 @@ struct CalorieBurnCalculator {
                     let reps = set.reps
                     guard reps > 0 else { continue }
                     let activeHours = Double(reps) * 3.0 / 3600.0
-                    let liftedKg    = set.weight * weightToKg
+                    let liftedKg = set.weight // SetEntry uses kg in both display modes.
                     // Load bonus: heavier relative to bodyweight = more kcal
                     let loadFactor  = liftedKg > 0 ? min(1.0 + (liftedKg / bodyweightKg) * 0.15, 2.5) : 1.0
                     total += metV * bodyweightKg * activeHours * loadFactor
@@ -131,14 +130,12 @@ struct CalorieBurnCalculator {
 
     /// Returns the user's bodyweight always in kg regardless of their unit setting.
     static func bodyweightInKg(settings: UserSettings) -> Double {
-        let bw = settings.userBodyweight
-        guard bw > 0 else { return 0 }
-        return settings.weightUnit == .lb ? bw * 0.453592 : bw
+        settings.currentKg ?? 0
     }
 
     /// Formatted calorie string, e.g. "312 kcal"
     static func formatted(_ calories: Double) -> String {
-        if calories <= 0 { return "" }
-        return "\(Int(calories.rounded())) kcal"
+        guard calories > 0, let rounded = Int(exactly: calories.rounded()) else { return "" }
+        return "\(rounded) kcal"
     }
 }
