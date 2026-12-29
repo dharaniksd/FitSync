@@ -93,4 +93,6 @@ assert {p['title'] for p in plans if p['maintenance']} == maintenance
 print('Plans',len(plans))
 (docs/'WORKOUT_PLAN_CATALOG.md').write_text('# Four-week foundations\n\nNumbers use Sunday = 1. Unlisted days are recovery days.\n\n'+''.join(f'- {p["title"]} · {p["goal"]} · up to {p["minutes"]} min · '+', '.join(str(d)+' '+next(t['title'] for t in templates.values() if t['id']==i) for d,i in zip(p['days'],p['templates']))+'\n' for p in plans))
 data=dict(version=2,exercises=list(catalog.values()),templates=list(templates.values()),plans=plans)
+from tracking import audit
+data['tracking']=audit(data,True)
 (root/'FitSync/WorkoutLibrary.json').write_text(json.dumps(data,ensure_ascii=False,indent=2)+'\n')

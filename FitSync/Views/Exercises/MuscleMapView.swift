@@ -29,7 +29,11 @@ enum MuscleGroup: String, CaseIterable {
 
     /// Map a primaryMuscle string (from Exercise model) to muscle groups to highlight
     static func groups(for primaryMuscle: String) -> [MuscleGroup] {
+        if let exact = allCases.first(where: { $0.rawValue.caseInsensitiveCompare(primaryMuscle) == .orderedSame }) {
+            return [exact]
+        }
         let m = primaryMuscle.lowercased()
+        if m == "quads/glutes" { return [.quads, .glutes] }
         if m.contains("chest")                             { return [.chest] }
         if m.contains("lower back")                        { return [.lowerBack] }
         if m.contains("back") || m.contains("lat")         { return [.lats, .rhomboids, .rearDelts] }
@@ -83,6 +87,7 @@ struct MuscleFigure: View {
     let side: BodySide
     let primary: Set<String>
     let secondary: Set<String>
+    var low: Set<String> = []
 
     // The front layers were exported at different scales. Register each half
     // using its visible bounds in the 887 × 1774 source and a 256 × 512 body.
@@ -200,7 +205,8 @@ struct MuscleFigure: View {
                 Canvas { context, size in
                     context.scaleBy(x: size.width / 256, y: size.height / 512)
                     // Draw primary highlights last where adjacent muscles overlap.
-                    for isPrimary in [false, true] {
+                    for level in [1, 2, 3] {
+                        let isPrimary = level == 3
                         var pass = context
                         if !isPrimary {
                             var orange = ColorMatrix()
@@ -211,7 +217,8 @@ struct MuscleFigure: View {
                         }
                         for layer in layers {
                             let ids = layer.group.svgIDs
-                            guard !(isPrimary ? primary : secondary).isDisjoint(with: ids) else { continue }
+                            guard !(isPrimary ? primary : level == 2 ? secondary : low).isDisjoint(with: ids) else { continue }
+                            if level == 1 { pass.opacity = 0.35 }
                             draw(layer, in: &pass, bounds: CGRect(x: 0, y: 0, width: 256, height: 512))
                         }
                     }
@@ -247,6 +254,9 @@ struct AnimatedMuscleMapView: View {
         if targets.contains(.cardio) {
             return MuscleGroup.allCases.flatMap { $0.svgIDs }
         }
+        if let names = BundledLibrary.movements[exercise.id]?.secondary {
+            return names.flatMap { MuscleGroup.groups(for: $0) }.flatMap { $0.svgIDs }
+        }
         return targets.flatMap { $0.secondarySvgIDs }
     }
 
@@ -270,6 +280,8 @@ struct AnimatedMuscleMapView: View {
                 }
             }
 
+            Text("Illustrative muscle groups · Activation is not measured.")
+                .font(.footnote)
             // ── Pickers ───────────────────────────────────────
             HStack(spacing: 10) {
                 Picker("Body diagram", selection: $gender) {

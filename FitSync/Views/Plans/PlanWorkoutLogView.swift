@@ -196,17 +196,10 @@ struct PlanWorkoutLogView: View {
     private func createAndNavigate() {
         guard selection == nil else { return }
         do {
-            if let existing = try WorkoutSession.unfinished(in: context) {
-                selection = WorkoutSelection(session: existing, isExisting: true)
-                return
-            }
-
-            let session = WorkoutSession()
-            try context.transaction {
-                context.insert(session)
+            let result = try WorkoutLog.start(in: context) { session in
                 PlannedWorkout.populate(session, plan: plan, planDay: planDay, allExercises: allExercises, context: context)
             }
-            selection = WorkoutSelection(session: session, isExisting: false)
+            selection = WorkoutSelection(session: result.session, isExisting: result.existing)
         } catch {
             startFailed = true
         }
@@ -238,10 +231,12 @@ enum PlannedWorkout {
             let amount = Int(target.prefix(while: { $0.isNumber }))
             let minutes = target.contains(" min") ? amount : nil
             let seconds = target.contains(" sec") ? amount : nil
-            let duration = minutes.map { $0 * 60 } ?? seconds ?? 0
-            let meters = target.hasSuffix("m") ? amount : exercise.name == "Sprint 40m" ? 40 : nil
-            let targetReps = duration > 0 || meters != nil || exercise.isCardio ? 0 : parseReps(entry.reps)
-            if target.contains("each") || target.contains("/leg") || (exercise.isCardio && duration == 0) {
+            let rules = exercise.tracking
+            let timeTarget = minutes != nil || seconds != nil
+            let duration = rules.duration ? minutes.map { min($0, 1440) * 60 } ?? seconds ?? 0 : 0
+            let meters = exercise.tracking.supports("distance") && target.hasSuffix("m") ? amount : nil
+            let targetReps = timeTarget || target.hasSuffix("m") || !rules.supports("reps") ? 0 : parseReps(entry.reps)
+            if target.contains("each") || target.contains("/leg") || (duration == 0 && meters == nil && targetReps == 0) {
                 se.exerciseNotes += "\n" + entry.reps
             }
             for i in 1...setCount {
@@ -250,12 +245,15 @@ enum PlannedWorkout {
                 setEntry.distanceMeters = meters
                 setEntry.fillableFields = SmartLogging.load | SmartLogging.level
                 let parts = entry.entryNotes.prefix(while: { !$0.isNewline }).split(separator: " ")
-                if parts.count == 4, entry.entryNotes.hasPrefix("[FitSync target] "),
+                if exercise.tracking.load, parts.count == 4, entry.entryNotes.hasPrefix("[FitSync target] "),
                    let value = Double(parts[2]), let unit = WeightUnit(rawValue: String(parts[3])),
                    value.isFinite, (0...3000).contains(unit.convert(value, to: .kg)) {
                     setEntry.weight = unit.convert(value, to: .kg)
                     setEntry.fillableFields = SmartLogging.level
                 }
+                // Only the supplied dimensions are locked. Keep the original prescription on the plan.
+                if rules.supports("reps") && targetReps == 0 { setEntry.fillableFields = (setEntry.fillableFields ?? 0) | SmartLogging.reps }
+                if rules.duration && duration == 0 { setEntry.fillableFields = (setEntry.fillableFields ?? 0) | SmartLogging.duration }
                 setEntry.sessionExercise = se
                 context.insert(setEntry)
             }

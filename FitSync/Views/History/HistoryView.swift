@@ -60,7 +60,7 @@ struct HistoryView: View {
 
     // Summary stats
     private var totalWorkouts: Int  { filteredSessions.count }
-    private var totalSets: Int      { filteredSessions.reduce(0) { $0 + $1.sessionExercises.reduce(0) { $0 + $1.sets.count } } }
+    private var totalSets: Int      { filteredSessions.reduce(0) { $0 + $1.sessionExercises.reduce(0) { $0 + $1.measuredSets.count } } }
 
     var body: some View {
         ScrollView {
@@ -94,7 +94,7 @@ struct HistoryView: View {
             PerformanceStatistic(title: "Duration", value: Text(durationDisplay), symbol: "clock")
             let unit = UserSettings.shared.weightUnit
             let total = WeightUnit.kg.convert(filteredSessions.reduce(0) { $0 + $1.totalVolume() }, to: unit)
-            PerformanceStatistic(title: "Volume (\(unit.rawValue))", value: Text(total, format: .number.precision(.fractionLength(0...1))), symbol: "scalemass")
+            PerformanceStatistic(title: "Volume (\(unit.rawValue))", value: Text(total > 0 ? total.formatted(.number.precision(.fractionLength(0...1))) : "—"), symbol: "scalemass")
         }
     }
 
@@ -190,7 +190,7 @@ private struct HistorySessionCard: View {
     }
 
     private var setsCount: Int {
-        session.sessionExercises.reduce(0) { $0 + $1.sets.count }
+        session.sessionExercises.reduce(0) { $0 + $1.measuredSets.count }
     }
 
     var body: some View {

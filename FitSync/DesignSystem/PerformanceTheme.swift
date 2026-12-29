@@ -42,6 +42,10 @@ enum Performance {
             })
         }
 
+        static let completed = Color(uiColor: UIColor { traits in
+            color(traits.userInterfaceStyle == .dark ? 0x81D99B : 0x166337)
+        })
+
         static let background = adaptive(\.background)
         static let surface = adaptive(\.surface)
         static let elevated = adaptive(\.elevated)

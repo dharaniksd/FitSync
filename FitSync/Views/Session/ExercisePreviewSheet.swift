@@ -35,11 +35,11 @@ private struct ExerciseGuide: View {
     let exercise: Exercise
 
     private var videos: [ExerciseMedia] {
-        exercise.media.filter { $0.type == .youtubeVideo }.sorted { $0.order < $1.order }
+        exercise.instructionalMedia.filter { $0.type == .youtubeVideo }.sorted { $0.order < $1.order }
     }
 
     private var imageMedia: [ExerciseMedia] {
-        exercise.media
+        exercise.instructionalMedia
             .filter { $0.type == .remoteImage || $0.type == .localImage }
             .sorted { lhs, rhs in
                 let firstGIF = URL(string: lhs.value)?.isGIF == true
@@ -65,19 +65,10 @@ private struct ExerciseGuide: View {
     private var heroSection: some View {
         let demonstrations = exercise.demonstrationURLs
         if !demonstrations.isEmpty || !imageMedia.isEmpty {
-            TabView {
-                ForEach(demonstrations, id: \.self) { url in
-                    GIFImageView(url: url, canvasColor: .white, contentMode: .scaleAspectFit)
-                }
-                ForEach(imageMedia) { media in
-                    PreviewImageView(media: media)
-                }
+            DemonstrationPager(name: exercise.name, urls: demonstrations,
+                               images: imageMedia, height: 220) { media in
+                PreviewImageView(media: media)
             }
-            .tabViewStyle(.page)
-            .indexViewStyle(.page(backgroundDisplayMode: .always))
-            .frame(height: 220)
-            .background(.white)
-            .environment(\.colorScheme, .light)
         } else if videos.isEmpty {
             ExerciseAnimationDetailView(exercise: exercise, height: 220)
             Text("General illustration · No demonstration attached")
@@ -85,7 +76,7 @@ private struct ExerciseGuide: View {
                 .foregroundStyle(.secondary)
         }
         ForEach(videos) { video in
-            YouTubePlayerView(videoId: video.value)
+            DemonstrationVideo(media: video)
         }
     }
 

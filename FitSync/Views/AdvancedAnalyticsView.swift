@@ -12,16 +12,14 @@ struct MuscleTraining: Identifiable {
     var sets = 0
     var exercises: [String: Int] = [:]
 
-    static func history(_ sessions: [WorkoutSession], now: Date, calendar: Calendar = .current, loggedOnly: Bool = false) -> [Self] {
+    static func history(_ sessions: [WorkoutSession], now: Date, calendar: Calendar = .current, loggedOnly: Bool = true) -> [Self] {
         let today = calendar.startOfDay(for: now)
         let start = calendar.date(byAdding: .day, value: -6, to: today) ?? today
         var rows: [String: Self] = [:]
         for session in sessions where session.isFinished && session.date >= start && session.date <= now {
             for entry in session.sessionExercises {
                 guard let exercise = entry.exercise, !exercise.isCardio else { continue }
-                let count = entry.sets.filter {
-                    (!loggedOnly || $0.isLogged) && $0.setType != .warmup && $0.reps > 0
-                }.count
+                let count = entry.measuredSets.count
                 guard count > 0 else { continue }
                 let name = exercise.primaryMuscle.trimmingCharacters(in: .whitespacesAndNewlines)
                 let key = name.isEmpty ? String(localized: "Other") : name
@@ -40,12 +38,13 @@ struct TrainingAnatomy: View {
     let gender: BodyGender
     let recent: Set<String>
     let prior: Set<String>
+    var low: Set<String> = []
 
     var body: some View {
         VStack(spacing: 6) {
             HStack(spacing: 0) {
-                MuscleFigure(gender: gender, side: .front, primary: recent, secondary: prior)
-                MuscleFigure(gender: gender, side: .back, primary: recent, secondary: prior)
+                MuscleFigure(gender: gender, side: .front, primary: recent, secondary: prior, low: low)
+                MuscleFigure(gender: gender, side: .back, primary: recent, secondary: prior, low: low)
             }
             .clipShape(RoundedRectangle(cornerRadius: 14))
             HStack {
@@ -177,17 +176,17 @@ struct TrainingTotals {
     let volume: Double
     let energy: Double
 
-    init(_ sessions: [WorkoutSession], unit: WeightUnit) {
+    init(_ sessions: [WorkoutSession], unit: WeightUnit, recordedVolume: Double? = nil) {
         workouts = sessions.count
         minutes = sessions.reduce(0) { $0 + $1.duration } / 60
-        volume = WeightUnit.kg.convert(sessions.reduce(0) { $0 + $1.totalVolume() }, to: unit)
+        volume = WeightUnit.kg.convert(recordedVolume ?? sessions.reduce(0) { $0 + $1.totalVolume() }, to: unit)
         energy = sessions.reduce(0) { $0 + $1.activeKcal }
     }
 
     func values(unit: WeightUnit) -> [String] {
         let format = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(0))
-        return [workouts.formatted(), minutes.formatted(format),
-                volume.formatted(format) + " " + unit.rawValue, energy.formatted(format)]
+        return [workouts.formatted(), minutes > 0 ? minutes.formatted(format) : "—",
+                volume > 0 ? volume.formatted(format) + " " + unit.rawValue : "—", energy > 0 ? energy.formatted(format) : "—"]
     }
 }
 
@@ -276,7 +275,7 @@ private struct AnalyticsPDF: FileDocument {
                 line(exercise.volume.formatted(.number.precision(.fractionLength(0))) + " " + unit.rawValue,
                      y: y, size: 15, right: true, width: 196)
             }
-            line(String(localized: "Volume is the sum of weight × repetitions across logged sets."), y: 710, size: 12)
+            line(String(localized: "Volume is the sum of weight × repetitions across eligible logged sets excluding warm-ups."), y: 710, size: 12)
         }
     }
 }
@@ -338,11 +337,6 @@ struct AdvancedAnalyticsView: View {
     // Summary stats
     private var totalWorkouts: Int { filteredSessions.count }
 
-    private var totalVolume: Double {
-        filteredSessions.flatMap { $0.sessionExercises }.flatMap { $0.sets }
-            .reduce(0) { $0 + Double($1.weight) * Double($1.reps) }
-    }
-
     private var totalCalories: Double {
         filteredSessions.reduce(0) { $0 + $1.activeKcal }
     }
@@ -357,64 +351,29 @@ struct AdvancedAnalyticsView: View {
     }
 
     // Volume per day
-    private var volumeByDay: [(date: Date, volume: Double)] {
-        let cal = Calendar.current
-        let grouped = Dictionary(grouping: filteredSessions) { cal.startOfDay(for: $0.date) }
-        return grouped.map { date, sesh in
-            let v = sesh.flatMap { $0.sessionExercises }.flatMap { $0.sets }
-                .reduce(0) { $0 + Double($1.weight) * Double($1.reps) }
-            return (date, displayWeight(v))
+    private func dailyVolume(_ rows: [MovementResult]) -> [(date: Date, volume: Double)] {
+        let grouped = Dictionary(grouping: rows.filter { $0.volume > 0 }) { Calendar.current.startOfDay(for: $0.date) }
+        return grouped.map { date, results in
+            (date, displayWeight(results.reduce(0) { $0 + $1.volume }))
         }.sorted { $0.date < $1.date }
     }
 
-    // Muscle group distribution
-    private var muscleBreakdown: [(muscle: String, count: Int)] {
-        var map: [String: Int] = [:]
-        for se in filteredSessions.flatMap({ $0.sessionExercises }) {
-            let muscle = se.exercise?.primaryMuscle ?? ""
-            let m = muscle.isEmpty ? String(localized: "Other") : muscle
-            map[m, default: 0] += 1
+    private func rankedExercises(_ loaded: [UUID: [MovementResult]]) -> [(name: String, volume: Double, sessions: Int)] {
+        var result = [(name: String, volume: Double, sessions: Int)]()
+        for rows in loaded.values {
+            guard let first = rows.first else { continue }
+            result.append((first.exercise.name, displayWeight(rows.reduce(0) { $0 + $1.volume }), rows.count))
         }
-        return map.map { (muscle: $0.key, count: $0.value) }
-            .sorted { $0.count > $1.count }
-            .prefix(6)
-            .map { $0 }
+        return Array(result.sorted { $0.volume > $1.volume }.prefix(5))
     }
 
-    // Top exercises by total volume
-    private var topExercises: [(name: String, volume: Double, sessions: Int)] {
-        var map: [String: (volume: Double, sessions: Int)] = [:]
-        for se in filteredSessions.flatMap({ $0.sessionExercises }) {
-            guard let name = se.exercise?.name else { continue }
-            let v = se.sets.reduce(0) { $0 + Double($1.weight) * Double($1.reps) }
-            let existing = map[name] ?? (0, 0)
-            map[name] = (existing.volume + v, existing.sessions + 1)
+    private func loadChanges(_ loaded: [UUID: [MovementResult]]) -> [(name: String, weight: Double, improvement: Double)] {
+        var result = [(name: String, weight: Double, improvement: Double)]()
+        for rows in loaded.values {
+            guard let first = rows.first, let best = rows.map(\.load).max(), best > first.load else { continue }
+            result.append((first.exercise.name, displayWeight(best), displayWeight(best - first.load)))
         }
-        return map.map { (name: $0.key, volume: displayWeight($0.value.volume), sessions: $0.value.sessions) }
-            .sorted { $0.volume > $1.volume }
-            .prefix(5).map { $0 }
-    }
-
-    // PR tracking (best set ever in filtered range)
-    private var personalRecords: [(name: String, weight: Double, improvement: Double)] {
-        var best: [String: (first: Double, last: Double)] = [:]
-        for session in filteredSessions.sorted(by: { $0.date < $1.date }) {
-            for se in session.sessionExercises {
-                guard let name = se.exercise?.name else { continue }
-                let mx = se.sets.map { Double($0.weight) }.max() ?? 0
-                if best[name] == nil {
-                    best[name] = (mx, mx)
-                } else {
-                    let prev = best[name]!
-                    best[name] = (prev.first, max(prev.last, mx))
-                }
-            }
-        }
-        return best.compactMap { name, data in
-            let imp = data.last - data.first
-            guard imp > 0 else { return nil }
-            return (name, displayWeight(data.last), displayWeight(imp))
-        }.sorted { $0.improvement > $1.improvement }.prefix(5).map { $0 }
+        return Array(result.sorted { $0.improvement > $1.improvement }.prefix(5))
     }
 
     // Weekly heatmap: last 7 weeks × 7 days
@@ -442,7 +401,18 @@ struct AdvancedAnalyticsView: View {
     // MARK: – Body
 
     var body: some View {
-        Group {
+        let selected = filteredSessions
+        let rows = MovementResult.history(selected)
+        let loaded = Dictionary(grouping: rows.filter { $0.volume > 0 }, by: { $0.exercise.id })
+        let topExercises = rankedExercises(loaded)
+        let personalRecords = loadChanges(loaded)
+        let muscleBreakdown = MuscleExposure.groups(rows, includeSecondary: false)
+            .map { (muscle: $0.key, count: $0.value.primary) }
+            .sorted { $0.count > $1.count }
+        let volume = rows.reduce(0.0) { $0 + $1.volume }
+        let totals = TrainingTotals(selected, unit: settings.weightUnit, recordedVolume: volume)
+        let volumeByDay = dailyVolume(rows)
+        return Group {
             ScrollView {
                 LazyVStack(spacing: 20) {
 
@@ -453,9 +423,9 @@ struct AdvancedAnalyticsView: View {
                         MuscleRecoveryPanel(rows: MuscleTraining.history(sessions, now: now), now: now)
                     }
 
-                    if let days = timeRange.days {
+                    if let days = timeRange.days, !previousSessions(days: days).isEmpty {
                         AnalyticsCard(title: "Period comparison", icon: "arrow.left.arrow.right", accent: .teal) {
-                            PeriodComparison(current: TrainingTotals(filteredSessions, unit: settings.weightUnit),
+                            PeriodComparison(current: totals,
                                              previous: TrainingTotals(previousSessions(days: days), unit: settings.weightUnit),
                                              unit: settings.weightUnit, days: days)
                         }
@@ -464,11 +434,12 @@ struct AdvancedAnalyticsView: View {
                         emptyState
                     } else {
                         // ── Summary Cards ────────────────────────────────
-                        summaryCards
+                        summaryCards(totalVolume: volume)
 
                         // ── Volume Trend Chart ───────────────────────────
                         AnalyticsCard(title: "Volume Trend", icon: "chart.line.uptrend.xyaxis", accent: .blue) {
-                            VolumeTrendChart(data: volumeByDay, unit: unit)
+                            if volumeByDay.isEmpty { Text("No recorded load in this period.") }
+                            else { VolumeTrendChart(data: volumeByDay, unit: unit) }
                         }
 
                         // ── Workout Heatmap ──────────────────────────────
@@ -516,7 +487,7 @@ struct AdvancedAnalyticsView: View {
                     Button("Export PDF", systemImage: "doc.badge.arrow.up") {
                         let first = timeRange.days.map { start(days: $0) } ?? filteredSessions.last?.date ?? now
                         document = AnalyticsPDF(start: first, end: now,
-                                                totals: TrainingTotals(filteredSessions, unit: settings.weightUnit),
+                                                totals: totals,
                                                 unit: settings.weightUnit, exercises: topExercises)
                         exporting = true
                     }
@@ -544,11 +515,11 @@ struct AdvancedAnalyticsView: View {
         }.performanceSegments()
     }
 
-    private var summaryCards: some View {
+    private func summaryCards(totalVolume: Double) -> some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 152))], spacing: 12) {
             StatCard(value: "\(totalWorkouts)", label: "Workouts", icon: "figure.walk", color: .blue)
-            StatCard(value: formatVolume(displayWeight(totalVolume)) + " " + unit, label: "Total Volume", icon: "scalemass.fill", color: .orange)
-            StatCard(value: formatDuration(totalDuration), label: "Total Time", icon: "clock.fill", color: .green)
+            StatCard(value: totalVolume > 0 ? formatVolume(displayWeight(totalVolume)) + " " + unit : "—", label: "Total Volume", icon: "scalemass.fill", color: .orange)
+            StatCard(value: totalDuration > 0 ? formatDuration(totalDuration) : "—", label: "Active Time", icon: "clock.fill", color: .green)
             StatCard(value: "\(currentStreak)d", label: "Current streak", icon: "flame.fill", color: .red)
             if totalCalories > 0 {
                 StatCard(value: formatCalories(totalCalories), label: "Estimated kcal", icon: "flame.fill", color: .orange)

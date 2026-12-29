@@ -41,10 +41,12 @@ class ExercisesViewModel: ObservableObject {
     }
 
     func deleteExercise(_ exercise: Exercise) {
-        modelContext.delete(exercise)
-        exercises.removeAll { $0.id == exercise.id }
-        Task {
-            await AppLogger.shared.log("Deleted exercise: \(exercise.name)", level: .info)
+        let id = exercise.id
+        do {
+            try ExerciseRegistry.removeCustom(exercise, in: modelContext)
+            exercises.removeAll { $0.id == id }
+        } catch {
+            appError = .unknown(error.localizedDescription)
         }
     }
 
@@ -55,14 +57,14 @@ class ExercisesViewModel: ObservableObject {
         let text = "The Fit Forge - Exercises Export\n\(Date().formatted())\n\n\(list)"
         self.exportText = text
         Task {
-            await AppLogger.shared.log("Exported \(filtered.count) exercises", level: .info)
+            await AppLogger.shared.log(.exerciseExported, level: .info)
         }
     }
 
     func addExercise(_ exercise: Exercise) {
         exercises.append(exercise)
         Task {
-            await AppLogger.shared.log("Added exercise: \(exercise.name)", level: .info)
+            await AppLogger.shared.log(.exerciseAdded, level: .info)
         }
     }
 }

@@ -35,3 +35,21 @@ func pullUpNormalization(input: String) {
         #expect(ExerciseRegistry.identifiers[to] != nil)
     }
 }
+
+@Test func searchUsesReviewedAliasesAndMetadata() {
+    let fields = ["Chest", "Barbell", "bench-press", "strength", "external"]
+    for query in ["BB bench", "flat bench", "BENCH PRESS", "chest external", "barbell strength"] {
+        #expect(ExerciseRegistry.matchesSearch(query, name: "Bench Press", fields: fields, custom: false))
+    }
+    #expect(!ExerciseRegistry.matchesSearch("cable", name: "Bench Press", fields: fields, custom: false))
+    #expect(!ExerciseRegistry.matchesSearch("BB bench", name: "Bench Press", fields: fields, custom: true))
+    #expect(ExerciseRegistry.matchesSearch("cafe", name: "Café Press", fields: [], custom: true))
+}
+
+@Test func aliasIndexIsUnambiguous() {
+    let normalized = ExerciseRegistry.aliases.keys.map(ExerciseRegistry.normalize)
+    #expect(Set(normalized).count == normalized.count)
+    for (alias, target) in ExerciseRegistry.aliases {
+        #expect(ExerciseRegistry.key(alias) == ExerciseRegistry.normalize(target))
+    }
+}

@@ -75,6 +75,7 @@ struct BundledLibrary: Decodable {
         level == 1 ? "Keep effort at 4–5/10 and leave at least three reps in reserve." : "Work at 6–7/10 with two or more reps in reserve. Stop explosive work when speed drops."
     }
 
+    let tracking: [String: ExerciseTracking]
     let version: Int
     let exercises: [Movement]
     let templates: [Session]
@@ -96,7 +97,9 @@ struct BundledLibrary: Decodable {
         guard let url = Bundle.main.url(forResource: "WorkoutLibrary", withExtension: "json") else { throw CocoaError(.fileNoSuchFile) }
         let data = try JSONDecoder().decode(Self.self, from: Data(contentsOf: url))
         let ids = data.exercises.map(\.id) + data.templates.map(\.id) + data.plans.map(\.id)
-        guard data.version == 2, Set(ids).count == ids.count else { throw CocoaError(.fileReadCorruptFile) }
+        let canonical = Set(data.exercises.map { $0.id.uuidString.lowercased() } + ExerciseRegistry.identifiers.values.map { $0.lowercased() })
+        guard data.version == 2, Set(ids).count == ids.count, Set(data.tracking.keys) == canonical,
+              data.tracking.values.allSatisfy(\.isValid) else { throw CocoaError(.fileReadCorruptFile) }
         return data
     }
 
@@ -107,6 +110,15 @@ struct BundledLibrary: Decodable {
         context.autosaveEnabled = false
         guard try !LibrarySeed.contains(marker, in: context) else { return }
         guard let library = shared else { throw CocoaError(.fileReadCorruptFile) }
+        // Retry only previously blocked rows. A user may have deleted a successful import.
+        let prefix = marker + ".pending."
+        let pending = try context.fetch(FetchDescriptor<LibrarySeed>()).filter { $0.key.hasPrefix(prefix) }
+        let retry = Set(pending.map { String($0.key.dropFirst(prefix.count).prefix(36)) })
+        var blocked: [String] = []
+        func include(_ id: UUID) -> Bool { retry.isEmpty || retry.contains(id.uuidString) }
+        func deferRow(_ id: UUID, _ title: String) {
+            blocked.append(prefix + id.uuidString + "." + title)
+        }
         let existing = try context.fetch(FetchDescriptor<Exercise>())
         var lookup: [UUID: Exercise] = [:]
         for row in existing where !row.isUserCreated && row.redirectID == nil {
@@ -115,19 +127,26 @@ struct BundledLibrary: Decodable {
         }
         if !plansOnly {
             let occupied = Set(existing.map { ExerciseRegistry.key($0.name) })
-            for move in library.exercises where lookup[move.id] == nil {
-                guard !occupied.contains(ExerciseRegistry.key(move.name)), !existing.contains(where: { $0.id == move.id }) else { continue }
+            for move in library.exercises where lookup[move.id] == nil && include(move.id) {
+                guard !occupied.contains(ExerciseRegistry.key(move.name)), !existing.contains(where: { $0.id == move.id }) else {
+                    deferRow(move.id, move.name)
+                    continue
+                }
                 let tips = move.unit == "seconds" ? "Breathe steadily. Shorten the interval if control fades." : "Exhale through effort. Reduce resistance or range before technique deteriorates."
                 let row = Exercise(id: move.id, name: move.name, primaryMuscle: move.muscle,
                                    equipment: move.gear.joined(separator: " + "), instructions: move.cue + " " + tips,
-                                   exerciseType: move.unit == "seconds" || move.unit == "metres" ? .cardio : .strength)
+                                   exerciseType: library.tracking[move.id.uuidString.lowercased()]?.category == "cardio" ? .cardio : .strength)
                 context.insert(row)
                 lookup[move.id] = row
             }
             let saved = try context.fetch(FetchDescriptor<WorkoutTemplate>())
-            for session in library.templates {
-                guard !saved.contains(where: { $0.id == session.id || $0.title.localizedCaseInsensitiveCompare(session.title) == .orderedSame }),
-                      session.items.allSatisfy({ lookup[$0.id] != nil }) else { continue }
+            for session in library.templates where include(session.id) {
+                if saved.contains(where: { $0.id == session.id }) { continue }
+                guard !saved.contains(where: { $0.title.localizedCaseInsensitiveCompare(session.title) == .orderedSame }),
+                      session.items.allSatisfy({ lookup[$0.id] != nil }) else {
+                    deferRow(session.id, session.title)
+                    continue
+                }
                 let template = WorkoutTemplate(id: session.id, title: session.title, notes: session.notes)
                 context.insert(template)
                 for (index, target) in session.items.enumerated() {
@@ -143,14 +162,22 @@ struct BundledLibrary: Decodable {
         } else {
             let saved = try context.fetch(FetchDescriptor<WorkoutPlan>())
             let available = Set(try context.fetch(FetchDescriptor<WorkoutTemplate>()).map(\.id))
-            for program in library.plans {
-                guard !saved.contains(where: { $0.id == program.id || $0.title.localizedCaseInsensitiveCompare(program.title) == .orderedSame }),
+            for program in library.plans where include(program.id) {
+                if saved.contains(where: { $0.id == program.id }) { continue }
+                guard !saved.contains(where: { $0.title.localizedCaseInsensitiveCompare(program.title) == .orderedSame }),
                       Set(program.templates).isSubset(of: available),
-                      program.templates.allSatisfy({ sessions[$0]?.items.allSatisfy { lookup[$0.id] != nil } == true }) else { continue }
+                      program.templates.allSatisfy({ sessions[$0]?.items.allSatisfy { lookup[$0.id] != nil } == true }) else {
+                    deferRow(program.id, program.title)
+                    continue
+                }
                 context.insert(try makePlan(program, lookup: lookup))
             }
         }
-        context.insert(LibrarySeed(marker))
+        for receipt in pending where !blocked.contains(receipt.key) { context.delete(receipt) }
+        for key in blocked where !pending.contains(where: { $0.key == key }) {
+            context.insert(LibrarySeed(key))
+        }
+        if blocked.isEmpty { context.insert(LibrarySeed(marker)) }
         try context.save()
     }
 

@@ -2,6 +2,25 @@ import SwiftUI
 
 // MARK: - Plate Calculator View
 
+enum PlateCalculator {
+    static func distribute(targetWeight: Double, barWeight: Double, availablePlates: [Double]) -> [(plate: Double, count: Int)] {
+        var remaining = max((targetWeight - barWeight) / 2, 0)
+        guard remaining.isFinite, remaining < Double(Int.max) else { return [] }
+        var result: [(plate: Double, count: Int)] = []
+        for plate in availablePlates.sorted(by: >) {
+            if plate > 0 && plate <= remaining && remaining / plate < Double(Int.max) {
+                let count = Int(remaining / plate)
+                if count > 0 {
+                    result.append((plate, count))
+                    remaining -= plate * Double(count)
+                    remaining = max(remaining, 0)
+                }
+            }
+        }
+        return result
+    }
+}
+
 struct PlateCalculatorView: View {
     @State private var settings = UserSettings.shared
     @State private var targetWeight: Double = 100
@@ -17,24 +36,8 @@ struct PlateCalculatorView: View {
     private var availablePlates: [Double] { useKg ? kgPlates : lbPlates }
     private var unit: String { useKg ? "kg" : "lb" }
 
-    private var weightPerSide: Double { max((targetWeight - barWeight) / 2.0, 0) }
-
-    /// Greedy plate distribution (heaviest first)
     private var platesPerSide: [(plate: Double, count: Int)] {
-        var remaining = weightPerSide
-        guard remaining.isFinite, remaining < Double(Int.max) else { return [] }
-        var result: [(plate: Double, count: Int)] = []
-        for plate in availablePlates.sorted(by: >) {
-            if plate <= remaining + 0.001 {
-                let count = Int(remaining / plate)
-                if count > 0 {
-                    result.append((plate, count))
-                    remaining -= plate * Double(count)
-                    remaining = max(remaining, 0)
-                }
-            }
-        }
-        return result
+        PlateCalculator.distribute(targetWeight: targetWeight, barWeight: barWeight, availablePlates: availablePlates)
     }
 
     private var totalPlateWeight: Double {
@@ -75,7 +78,7 @@ struct PlateCalculatorView: View {
             .onAppear { useKg = settings.weightUnit == .kg }
             .onChange(of: useKg) { _, metric in
                 editingWeight = false
-                targetWeight = (metric ? targetWeight / 2.20462 : targetWeight * 2.20462).rounded()
+                targetWeight = metric ? WeightUnit.lb.convert(targetWeight, to: .kg) : WeightUnit.kg.convert(targetWeight, to: .lb)
                 barWeight = metric ? 20 : 45
             }
         }
@@ -100,7 +103,8 @@ struct PlateCalculatorView: View {
             }
             .padding(.top, 4)
             if abs(achievableWeight - targetWeight) > 0.01 {
-                Label("Target unavailable with these plates", systemImage: "exclamationmark.triangle")
+                let difference = abs(achievableWeight - targetWeight)
+                Label("Target unavailable · difference \(difference, format: .number.precision(.fractionLength(0...2))) \(unit)", systemImage: "exclamationmark.triangle")
                     .font(.footnote.weight(.medium))
                     .foregroundStyle(.yellow)
             }
@@ -137,7 +141,7 @@ struct PlateCalculatorView: View {
                 .frame(width: 122)
             }
             HStack {
-                TextField("0", value: $targetWeight, format: .number)
+                TextField("0", value: $targetWeight, format: .number.precision(.fractionLength(0...2)))
                     .keyboardType(.decimalPad)
                     .focused($editingWeight)
                     .multilineTextAlignment(.trailing)

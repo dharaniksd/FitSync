@@ -67,3 +67,13 @@ Use FitnessProfileEditor for guided setup and later edits. Keep segmented progre
 See [regression results and archive decision](PHASE_11_QA.md) and [beta copy and acceptance checklists](TESTFLIGHT.md). Physical-device and release checks remain open.
 
 Place the minimum 44-point interactive frame and rectangular hit area inside button labels. Calendar mood options scale and wrap in an adaptive grid and expose their selected state.
+
+## Active Workout V2
+
+WorkoutSetCard uses 16 pt corners, 12 pt padding and 12 pt gaps. Current uses accentText and primary Done. Completed uses Ink.completed, a checkmark and compact recorded values. Upcoming uses secondary text and secondary Done. Warm-up, working, drop and failure markers use achievement, accentText, coach and destructive respectively. Skipping applies to an exercise. Its unfinished sets show a destructive tint and Restore exercise. Progress counts only logged sets.
+
+SessionExercise.currentSet gives both devices the first unlogged set by number unless skipped. SmartLogging respects manual values including zero, prescribed targets, completed sets and legacy drafts. It prefers a preceding logged set of the same type, then the matching ordinal or last same-type set from matching history. The existing fillableFields mask reserves bit 16 for edited distance, including a cleared value. Weight stays in kg. Timed entries use elapsed time, optional metres and effort.
+
+Smart rest uses planned seconds or the user default when another set is available. The existing persisted deadline supports pause, adjustment, background recovery and Watch updates. Editing strength values preserves completion time and refreshes eligible suggestions. Undo clears rest and allows timed corrections. Watch snapshots carry the current step and latest completion. Revision tokens reject stale actions. Workout finish, HealthKit ownership, export and awards keep their existing lifecycle.
+
+Status text complements icons and color. Fields stack at accessibility sizes. The action bar hides during numeric entry and moves inline at compact heights or accessibility sizes. Completing the current set scrolls to the next card when focus is clear. Reduce Motion disables the animation.

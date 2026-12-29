@@ -41,7 +41,15 @@ final class Exercise {
         set { exerciseTypeRaw = newValue.rawValue }
     }
 
-    var isCardio: Bool { exerciseType == .cardio }
+    var tracking: ExerciseTracking {
+        if !isUserCreated, let profiles = BundledLibrary.shared?.tracking,
+           let profile = profiles[id.uuidString.lowercased()] ?? ExerciseRegistry.identifiers[name].flatMap({ profiles[$0.lowercased()] }) {
+            return profile
+        }
+        return exerciseType == .cardio ? .legacyCardio : .legacyStrength
+    }
+
+    var isCardio: Bool { tracking.category == "cardio" }
 
     init(
         id: UUID = UUID(),
@@ -78,10 +86,21 @@ final class Exercise {
         return errors
     }
 
+    // Filter at presentation time so previously seeded stores need no migration.
+    var instructionalMedia: [ExerciseMedia] {
+        let canonical = isUserCreated ? nil : (ExerciseRegistry.namesByID[id] ?? name)
+        var seen = Set<String>()
+        return media.sorted { $0.order < $1.order }.filter { item in
+            if item.type != .localImage, let canonical,
+               !ReviewedMedia.allows(item.value, for: canonical) { return false }
+            return seen.insert("\(item.type.rawValue):\(item.value)").inserted
+        }
+    }
+
     /// Returns the best image media for thumbnails.
     /// Prefers GIF images (animated), then other images, sorted by order.
     var bestThumbnailMedia: ExerciseMedia? {
-        let imageMedia = media
+        let imageMedia = instructionalMedia
             .filter { $0.type == .remoteImage || $0.type == .localImage }
             .sorted { $0.order < $1.order }
 
@@ -97,12 +116,61 @@ final class Exercise {
 extension Exercise {
     // Match the bundled filenames without changing saved media or its order.
     var demonstrationURLs: [URL] {
-        let normalizedName = isUserCreated ? ExerciseRegistry.normalize(name) : ExerciseRegistry.key(name)
+        guard !isUserCreated, redirectID == nil else { return [] }
+        let canonical = BundledLibrary.movements[id]?.name ?? ExerciseRegistry.namesByID[id] ?? name
+        let normalizedName = ExerciseRegistry.key(canonical)
         // Today's workouts use both names for the same treadmill demonstration.
         let key = ["inclinetreadmillwalking", "inclinetreadmillwalk"].contains(normalizedName) ? "inclinetreadmill" : normalizedName
         return ["male", "female"].compactMap { variant in
             Bundle.main.url(forResource: "\(key)-\(variant)", withExtension: "gif", subdirectory: "ExerciseGIFs")
         }
+    }
+}
+
+// The persisted two-case type remains the v1 exchange and custom exercise fallback.
+struct ExerciseTracking: Codable, Hashable {
+    let category: String
+    let required: [String]
+    let optional: [String]
+    static let legacyStrength = Self(category: "strength", required: ["reps"], optional: ["external"])
+    static let legacyCardio = Self(category: "cardio", required: ["duration"], optional: ["distance", "level"])
+
+    func supports(_ field: String) -> Bool { required.contains(field) || optional.contains(field) }
+    var isValid: Bool {
+        let fields = required + optional
+        let allowed: Set<String> = ["external", "added", "assistance", "perHand", "duration",
+                                    "hold", "reps", "distance", "level", "side"]
+        guard !required.isEmpty, !category.isEmpty, Set(fields).count == fields.count,
+              Set(fields).isSubset(of: allowed), !required.contains("side"),
+              fields.filter({ ["external", "added", "assistance", "perHand"].contains($0) }).count <= 1,
+              !(supports("hold") && supports("duration")) else { return false }
+        if ["mobility", "stretch"].contains(category) { return !supports("distance") && !supports("level") }
+        return true
+    }
+
+    var timed: Bool { required.contains("duration") || supports("hold") }
+    var duration: Bool { supports("duration") || supports("hold") }
+    var load: Bool { supports("external") || supports("added") || supports("assistance") || supports("perHand") }
+    var requiresLoad: Bool { required.contains { ["external", "assistance", "perHand"].contains($0) } }
+    var volume: Bool { load && supports("reps") && !supports("assistance") }
+    var loadLabel: String {
+        if supports("assistance") { return String(localized: "Assistance") }
+        if supports("added") { return String(localized: "Added weight") }
+        if supports("perHand") { return String(localized: "Weight per hand") }
+        return String(localized: "Weight")
+    }
+    var units: [String: String] {
+        Dictionary(uniqueKeysWithValues: (required + optional).map { field in
+            let unit = switch field {
+            case "duration", "hold": "s"
+            case "distance": "m"
+            case "reps": "count"
+            case "side": "left/right/both"
+            case "level": "1–10"
+            default: "kg/lb"
+            }
+            return (field, unit)
+        })
     }
 }
 
@@ -315,6 +383,10 @@ enum ExerciseRegistry {
         "Walking": "8778bd34-0427-5e0c-9424-a4c1945edca7",
         "Weighted Pull-Up": "a128f712-d885-5ffa-8542-23156b991b02",
     ]
+    static let namesByID = Dictionary(uniqueKeysWithValues: identifiers.compactMap { name, raw in
+        UUID(uuidString: raw).map { ($0, name) }
+    })
+
     static let originalEquipment = [
         "Cycling (Cardio)": "Cardio Machine",
         "Stationary Bike": "Cardio Machine",
@@ -335,6 +407,18 @@ enum ExerciseRegistry {
     static func normalize(_ value: String) -> String {
         value.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive],
                       locale: Locale(identifier: "en_US_POSIX")).filter { $0.isLetter || $0.isNumber }
+    }
+
+    private static let searchAliases = Dictionary(grouping: aliases.keys) { normalize(aliases[$0] ?? $0) }
+
+    static func matchesSearch(_ query: String, name: String, fields: [String], custom: Bool) -> Bool {
+        guard !query.isEmpty else { return true }
+        let token = normalize(name)
+        if (custom ? normalize(query) : key(query)) == token { return true }
+        let values = [name] + fields + (custom ? [] : searchAliases[token] ?? [])
+        return query.split(whereSeparator: \.isWhitespace).allSatisfy { word in
+            values.contains { $0.localizedStandardContains(String(word)) }
+        }
     }
 
     private static let index = Dictionary(uniqueKeysWithValues: aliases.map { (normalize($0.key), normalize($0.value)) })
@@ -373,4 +457,46 @@ enum ExerciseRegistry {
 
 extension Exercise {
     var familyID: String { BundledLibrary.movements[id]?.family ?? ExerciseRegistry.families[ExerciseRegistry.key(name)] ?? ExerciseRegistry.key(name) }
+}
+
+extension ExerciseRegistry {
+    enum RemovalError: LocalizedError {
+        case referenced, unavailable
+
+        var errorDescription: String? {
+            switch self {
+            case .referenced:
+                String(localized: "This exercise is linked to workouts, plans, templates, records, goals, aliases or media. Keep it to preserve those links.")
+            case .unavailable:
+                String(localized: "Only unused custom exercises can be deleted. Finish any pending edits and try again.")
+            }
+        }
+    }
+
+    @MainActor
+    static func removeCustom(_ exercise: Exercise, in context: ModelContext,
+                             beforeSave: () throws -> Void = {}) throws {
+        guard exercise.modelContext === context, exercise.isUserCreated, !context.hasChanges,
+              exercise.redirectID == nil else { throw RemovalError.unavailable }
+        let id = exercise.id
+        let library = try context.fetch(FetchDescriptor<Exercise>())
+        // Legacy goals and some plan rows predate UUID links. Fail closed on ambiguous aliases.
+        let name = key(exercise.name)
+        guard library.filter({ $0.id == id }).count == 1, exercise.media.isEmpty,
+              !library.contains(where: { $0.redirectID == id }),
+              try !context.fetch(FetchDescriptor<SessionExercise>()).contains(where: { $0.exercise?.id == id }),
+              try !context.fetch(FetchDescriptor<TemplateItem>()).contains(where: { $0.exercise?.id == id }),
+              try !context.fetch(FetchDescriptor<PlanExerciseEntry>()).contains(where: {
+                  $0.exerciseID == id || ($0.exerciseID == nil && key($0.exerciseName) == name)
+              }),
+              try !context.fetch(FetchDescriptor<PersonalRecord>()).contains(where: { $0.exerciseId == id }),
+              try !context.fetch(FetchDescriptor<WorkoutStats>()).contains(where: { $0.exerciseId == id }),
+              try !context.fetch(FetchDescriptor<WorkoutGoal>()).contains(where: {
+                  !$0.exerciseName.isEmpty && key($0.exerciseName) == name
+              }) else { throw RemovalError.referenced }
+        try LibraryWrite.save(in: context) {
+            context.delete(exercise)
+            try beforeSave()
+        }
+    }
 }

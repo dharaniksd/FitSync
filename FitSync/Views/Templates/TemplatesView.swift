@@ -2,9 +2,11 @@ import SwiftUI
 import SwiftData
 
 struct TemplatesView: View {
+    @Query(sort: \LibrarySeed.key) private var receipts: [LibrarySeed]
     @Environment(\.modelContext) private var context
     @Query(sort: \WorkoutTemplate.createdAt, order: .reverse) private var templates: [WorkoutTemplate]
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @State private var copyFailed = false
     @State private var showingAdd = false
     @State private var deletion: LibraryDeletion?
     @State private var existingWorkout = false
@@ -30,6 +32,15 @@ struct TemplatesView: View {
         Group {
             ScrollView {
                 VStack(spacing: 20) {
+                    let pending = receipts.filter { $0.key.contains(".pending.") }
+                    if !pending.isEmpty {
+                        DisclosureGroup("Library items pending (\(pending.count))") {
+                            Text("A name or ID is in use, or a required item is missing. Resolve any name conflict and reopen FitSync to retry.")
+                            ForEach(pending) { receipt in
+                                Text(String(receipt.key.split(separator: ".").dropFirst(4).joined(separator: ".")))
+                            }
+                        }
+                    }
                     Toggle("Favorites only", isOn: $favoritesOnly)
                     if templates.isEmpty {
                         emptyState
@@ -135,8 +146,18 @@ struct TemplatesView: View {
                 TemplateCard(template: template) {
                     startWorkout(from: template)
                 }
+                .alert("Couldn’t duplicate this template.", isPresented: $copyFailed) {}
                 .contextMenu {
                     LibraryFavorite(id: template.id)
+                    Button("Duplicate", systemImage: "plus.square.on.square") {
+                        var taken = Set(templates.map { FitExchange.key($0.title) })
+                        let title = FitExchange.nextTitle(template.title, taken: &taken)
+                        do {
+                            try LibraryWrite.save(in: context) {
+                                context.insert(template.duplicate(title: title))
+                            }
+                        } catch { copyFailed = true }
+                    }
                     Button {
                         startWorkout(from: template)
                     } label: {
@@ -170,27 +191,15 @@ struct TemplatesView: View {
 
     private func startWorkout(from template: WorkoutTemplate) {
         do {
-            if let existing = try WorkoutSession.unfinished(in: context) {
-                existingWorkout = true
-                activeSession = existing
-                navigateToSession = true
-                return
+            let result = try WorkoutLog.start(in: context) { session in
+                TemplateWorkout.populate(session, from: template, in: context)
             }
+            existingWorkout = result.existing
+            activeSession = result.session
+            navigateToSession = true
         } catch {
             startFailed = true
-            return
         }
-        let session = WorkoutSession()
-        context.insert(session)
-        TemplateWorkout.populate(session, from: template, in: context)
-        do { try context.save() } catch {
-            context.rollback()
-            startFailed = true
-            return
-        }
-        existingWorkout = false
-        activeSession = session
-        navigateToSession = true
     }
 }
 
@@ -436,27 +445,15 @@ struct TemplateDetailView: View {
 
     private func startWorkout() {
         do {
-            if let existing = try WorkoutSession.unfinished(in: context) {
-                existingWorkout = true
-                activeSession = existing
-                navigateToSession = true
-                return
+            let result = try WorkoutLog.start(in: context) { session in
+                TemplateWorkout.populate(session, from: template, in: context)
             }
+            existingWorkout = result.existing
+            activeSession = result.session
+            navigateToSession = true
         } catch {
             startFailed = true
-            return
         }
-        let session = WorkoutSession()
-        context.insert(session)
-        TemplateWorkout.populate(session, from: template, in: context)
-        do { try context.save() } catch {
-            context.rollback()
-            startFailed = true
-            return
-        }
-        existingWorkout = false
-        activeSession = session
-        navigateToSession = true
     }
 }
 
@@ -536,7 +533,7 @@ struct AddEditTemplateView: View {
             }
             .sheet(isPresented: $showingAddExercise) {
                 ExercisePickerSheet { exercise in
-                    items.append(TemplateDraftItem(exercise: exercise, defaultSets: 3, defaultReps: exercise.isCardio ? 60 : 10, timed: exercise.isCardio, perSide: BundledLibrary.movements[exercise.id]?.unit == "side"))
+                    items.append(TemplateDraftItem(exercise: exercise, defaultSets: 3, defaultReps: exercise.tracking.timed ? 60 : 10, timed: exercise.tracking.timed, perSide: exercise.tracking.supports("side")))
                     showingAddExercise = false
                 }
             }
@@ -612,13 +609,15 @@ private struct ExercisePickerSheet: View {
     @Query(sort: \Exercise.name) private var exercises: [Exercise]
     let onSelect: (Exercise) -> Void
     @State private var filter = ExerciseFilter()
+    @State private var dates: [UUID: Date] = [:]
+    private var preferences = ExercisePreferences()
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
             List {
-                ExerciseFilters(exercises: exercises, filter: $filter)
-                let results = exercises.filter(filter.matches)
+                ExerciseFilters(dates: $dates, exercises: exercises, filter: $filter)
+                let results = filter.results(exercises, favorites: preferences.ids, dates: dates)
                 if results.isEmpty {
                     Button("Clear search and filters") { filter = ExerciseFilter() }
                 }

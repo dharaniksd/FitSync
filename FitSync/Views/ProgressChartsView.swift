@@ -11,6 +11,26 @@ struct ProgressPeriod {
         start = days.flatMap { calendar.date(byAdding: .day, value: 1 - $0, to: calendar.startOfDay(for: now)) } ?? .distantPast
     }
 
+    init(range: Int, now: Date, first: Date?, from: Date, through: Date, calendar: Calendar = .current) {
+        let today = calendar.startOfDay(for: now)
+        let component: Calendar.Component = range == -1 ? .weekOfYear : range == -2 ? .month : .year
+        switch range {
+        case -3 ... -1: start = calendar.dateInterval(of: component, for: now)?.start ?? today
+        case 0: start = calendar.startOfDay(for: first ?? now)
+        case -4: start = calendar.startOfDay(for: from)
+        default: start = calendar.date(byAdding: .day, value: 1 - range, to: today) ?? today
+        }
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: through)) ?? now
+        end = range == -4 ? min(now, Date(timeIntervalSinceReferenceDate: tomorrow.timeIntervalSinceReferenceDate.nextDown)) : now
+    }
+
+    func preceding(_ sessions: [WorkoutSession], calendar: Calendar = .current) -> [WorkoutSession] {
+        let days = (calendar.dateComponents([.day], from: start, to: calendar.startOfDay(for: end)).day ?? 0) + 1
+        guard let lower = calendar.date(byAdding: .day, value: -days, to: start),
+              let upper = calendar.date(byAdding: .day, value: -days, to: end) else { return [] }
+        return sessions.filter { $0.isFinished && $0.date >= lower && $0.date <= upper && $0.date < start }
+    }
+
     func contains(_ date: Date) -> Bool { date >= start && date <= end }
 
     func finished(_ sessions: [WorkoutSession]) -> [WorkoutSession] {
@@ -54,18 +74,37 @@ struct ProgressDashboard: View {
     let sessions: [WorkoutSession]
     @Environment(AwardCenter.self) private var awards
     @State private var days = 30
-    @State private var gender = BodyGender.profileChoice
+    @State private var from = Calendar.current.startOfDay(for: Date.now)
+    @State private var through = Date.now
+
+    private var reportingCalendar: Calendar {
+        var calendar = Calendar.current
+        calendar.firstWeekday = UserSettings.shared.weekStartDay
+        return calendar
+    }
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { clock in
-            let window = ProgressPeriod(days: days, now: clock.date)
+            let window = ProgressPeriod(range: days, now: clock.date,
+                                        first: days == 0 ? sessions.filter(\.isFinished).map(\.date).min() : nil,
+                                        from: from, through: through, calendar: reportingCalendar)
             let selected = window.finished(sessions)
             VStack(alignment: .leading, spacing: Performance.Space.md) {
-                Picker("Last days including today", selection: $days) {
-                    Text("7 days").tag(7)
-                    Text("30 days").tag(30)
-                    Text("365 days").tag(365)
-                }.performanceSegments()
+                Picker("Reporting period", selection: $days) {
+                    Text("This week").tag(-1)
+                    Text("This month").tag(-2)
+                    Text("Last 7 days").tag(7)
+                    Text("Last 30 days").tag(30)
+                    Text("Last 90 days").tag(90)
+                    Text("This year").tag(-3)
+                    Text("Last 365 days").tag(365)
+                    Text("All time").tag(0)
+                    Text("Custom range").tag(-4)
+                }.pickerStyle(.menu)
+                if days == -4 {
+                    DatePicker("From", selection: $from, in: ...through, displayedComponents: .date)
+                    DatePicker("Through", selection: $through, in: from...max(from, clock.date), displayedComponents: .date)
+                }
                 Text("\(window.start, style: .date) – \(window.end, style: .date)")
                     .font(.subheadline).foregroundStyle(Performance.Ink.secondary)
                 if selected.isEmpty {
@@ -73,44 +112,60 @@ struct ProgressDashboard: View {
                         description: Text("Finish a workout or choose a longer period to see training trends."))
                         .performanceCard()
                 } else {
-                    summary(selected)
+                    let rows = MovementResult.history(selected)
+                    summary(selected, rows: rows)
+                    report(selected, rows: rows, window: window)
                     frequency(selected, window: window)
-                    distribution(selected)
+                    DistributionCard(rows: rows)
                 }
+                measurements(window)
             }
         }
     }
 
-    private func summary(_ selected: [WorkoutSession]) -> some View {
+    private func summary(_ selected: [WorkoutSession], rows: [MovementResult]) -> some View {
         let unit = UserSettings.shared.weightUnit
-        let totals = TrainingTotals(selected, unit: unit)
+        let totals = TrainingTotals(selected, unit: unit, recordedVolume: rows.reduce(0) { $0 + $1.volume })
         let records = awards.snapshot.map { ProgressRecord.earned(selected, keys: $0.ledger.records) }
         return LazyVGrid(columns: [GridItem(.adaptive(minimum: 148))], spacing: Performance.Space.sm) {
             PerformanceStatistic(title: "Workouts", value: Text(totals.workouts, format: .number), symbol: "dumbbell.fill")
-            PerformanceStatistic(title: "Duration", value: Text(WorkoutSession.formattedDuration(totals.minutes * 60)), symbol: "clock")
-            PerformanceStatistic(title: "Volume (\(unit.rawValue))", value: Text(totals.volume, format: .number.precision(.fractionLength(0...1))), symbol: "scalemass")
+            PerformanceStatistic(title: "Active time", value: Text(totals.minutes > 0 ? WorkoutSession.formattedDuration(totals.minutes * 60) : "—"), symbol: "clock")
+            PerformanceStatistic(title: "Load × reps (\(unit.rawValue))", value: Text(totals.volume > 0 ? totals.volume.formatted(.number.precision(.fractionLength(0...1))) : "—"), symbol: "scalemass")
+            PerformanceStatistic(title: "Sets excluding warm-ups", value: Text(rows.reduce(0) { $0 + $1.count }.formatted()), symbol: "checkmark")
+            let reps = rows.reduce(0) { $0 + $1.reps }
+            PerformanceStatistic(title: "Repetitions", value: Text(reps > 0 ? reps.formatted() : "—"), symbol: "repeat")
+            let meters = rows.reduce(0.0) { $0 + $1.meters }
+            let seconds = rows.reduce(0.0) { $0 + $1.seconds }
+            if seconds > 0 {
+                PerformanceStatistic(title: "Cardio time", value: Text(WorkoutSession.formattedDuration(seconds)), symbol: "timer")
+                if meters > 0 {
+                    let miles = UserSettings.shared.distanceUnit == .miles
+                    PerformanceStatistic(title: miles ? "Distance (mi)" : "Distance (km)", value: Text(meters / (miles ? 1609.344 : 1000), format: .number.precision(.fractionLength(0...3))), symbol: "road.lanes")
+                }
+            }
             PerformanceStatistic(title: "Load & rep PRs", value: Text(records?.count.formatted() ?? "—"), symbol: "trophy", tint: Performance.Ink.achievement)
         }
     }
 
     private func frequency(_ selected: [WorkoutSession], window: ProgressPeriod) -> some View {
-        let component: Calendar.Component = days == 365 ? .month : .day
+        let monthly = window.end.timeIntervalSince(window.start) > 100 * 86400
+        let component: Calendar.Component = monthly ? .month : .day
         let calendar = Calendar.current
         let lower = calendar.dateInterval(of: component, for: window.start)?.start ?? window.start
         let upper = calendar.dateInterval(of: component, for: window.end)?.end ?? window.end
         let points = ProgressPeriod.frequency(selected, by: component)
         return VStack(alignment: .leading, spacing: Performance.Space.sm) {
-            Text(days == 365 ? "Workouts by month" : "Workouts by day").font(Performance.TypeStyle.section)
+            Text(monthly ? "Workouts by month" : "Workouts by day").font(Performance.TypeStyle.section)
             Chart(points, id: \.date) { point in
                 BarMark(x: .value("Period", point.date, unit: component), y: .value("Workouts", point.count))
                     .foregroundStyle(Performance.Ink.analytics)
-                    .accessibilityLabel(Text(point.date, format: days == 365 ? .dateTime.month().year() : .dateTime.month().day().year()))
+                    .accessibilityLabel(Text(point.date, format: monthly ? .dateTime.month().year() : .dateTime.month().day().year()))
                     .accessibilityValue(Text("\(point.count) workouts"))
             }
             .chartXScale(domain: lower...upper)
             .chartXAxis {
-                AxisMarks(values: .stride(by: component, count: days == 365 ? 3 : days == 30 ? 7 : 2)) {
-                    AxisValueLabel(format: days == 365 ? .dateTime.month(.abbreviated) : .dateTime.month().day())
+                AxisMarks(values: .stride(by: component, count: monthly ? 3 : days == 7 ? 2 : 7)) {
+                    AxisValueLabel(format: monthly ? .dateTime.month(.abbreviated) : .dateTime.month().day())
                 }
             }
             .frame(height: 160)
@@ -119,49 +174,137 @@ struct ProgressDashboard: View {
         }.performanceCard()
     }
 
-    private func distribution(_ selected: [WorkoutSession]) -> some View {
-        let counts = Dictionary(grouping: selected.flatMap(\.sessionExercises)) { item in
-            let name = item.exercise?.primaryMuscle ?? ""
-            return name.isEmpty ? String(localized: "Other") : name
-        }.mapValues(\.count)
-        let names = counts.keys.sorted { (counts[$0] ?? 0) > (counts[$1] ?? 0) }
-        let ids = Set(names.flatMap { name -> [MuscleGroup] in
-            if let exact = MuscleGroup.allCases.first(where: { $0.rawValue.caseInsensitiveCompare(name) == .orderedSame }) {
-                return [exact]
+    @ViewBuilder
+    private func measurements(_ window: ProgressPeriod) -> some View {
+        let settings = UserSettings.shared
+        let entries = (settings.profile?.measurements ?? []).compactMap { entry -> (Date, Double?, Double?)? in
+            guard let date = entry.date, window.contains(date) else { return nil }
+            return (date, entry.weightKg, entry.fat)
+        }.sorted { $0.0 > $1.0 }
+        if !entries.isEmpty {
+            DisclosureGroup("Private measurement history") {
+                ForEach(entries.indices, id: \.self) { index in
+                    let entry = entries[index]
+                    Text(entry.0, style: .date).bold()
+                    if let kg = entry.1, kg.isFinite, kg > 0 {
+                        let value = WeightUnit.kg.convert(kg, to: settings.weightUnit)
+                        Text("\(value, format: .number.precision(.fractionLength(0...2))) \(settings.weightUnit.rawValue)")
+                    }
+                    if let percent = entry.2, (0...100).contains(percent) {
+                        Text("Recorded body fat · \(percent, format: .number)%")
+                    }
+                }
+            }.performanceCard()
+        }
+    }
+
+    private func report(_ selected: [WorkoutSession], rows: [MovementResult], window: ProgressPeriod) -> some View {
+        let prior = days == 0 ? [] : window.preceding(sessions)
+        let unit = UserSettings.shared.weightUnit
+        let groups = MuscleExposure.groups(rows, includeSecondary: false)
+        let totals = TrainingTotals(selected, unit: unit, recordedVolume: rows.reduce(0) { $0 + $1.volume })
+        let daysTrained = ProgressPeriod.frequency(selected, by: .day).count
+        let sets = rows.reduce(0) { $0 + $1.count }
+        var lines = [
+            String(localized: "FitSync · \(window.start.formatted(date: .abbreviated, time: .omitted)) – \(window.end.formatted(date: .abbreviated, time: .omitted))"),
+            String(localized: "\(selected.count) workouts · \(daysTrained) training days · \(sets) sets")
+        ]
+        if totals.minutes > 0 { lines.append(String(localized: "Active time · \(WorkoutSession.formattedDuration(totals.minutes * 60))")) }
+        if totals.volume > 0 { lines.append(String(localized: "Recorded load × reps · \(totals.volume.formatted(.number.precision(.fractionLength(0...2)))) \(unit.rawValue)")) }
+        let meters = rows.reduce(0.0) { $0 + $1.meters }
+        let seconds = rows.reduce(0.0) { $0 + $1.seconds }
+        if seconds > 0 { lines.append(String(localized: "Cardio · \(WorkoutSession.formattedDuration(seconds))")) }
+        if meters > 0 { lines.append(String(localized: "Distance · \(meters.formatted()) m")) }
+        if let ledger = awards.snapshot?.ledger {
+            let records = ProgressRecord.earned(selected, keys: ledger.records).count
+            let awards = ledger.grants.values.filter { $0.qualificationDate.map(window.contains) == true }.count
+            lines.append(String(localized: "\(records) load and rep records · \(awards) dated awards"))
+        }
+        if !prior.isEmpty {
+            let previous = TrainingTotals(prior, unit: unit)
+            lines.append(String(localized: "Previous equivalent period · \(prior.count) workouts"))
+            if previous.minutes > 0 && totals.minutes > 0 {
+                lines.append(String(localized: "Previous active time · \(WorkoutSession.formattedDuration(previous.minutes * 60))"))
             }
-            return MuscleGroup.groups(for: name)
-        }.filter { $0 != .cardio }.flatMap(\.svgIDs))
+            if previous.volume > 0 && totals.volume > 0 {
+                lines.append(String(localized: "Previous load × reps · \(previous.volume.formatted(.number.precision(.fractionLength(0...2)))) \(unit.rawValue)"))
+            }
+        }
+        for name in groups.keys.sorted() where MuscleGroup.allCases.contains(where: { $0.rawValue == name }) || ["Core", "Back", "Quads/Glutes"].contains(name) {
+            lines.append(String(localized: "\(name) · \(groups[name]?.primary ?? 0) primary sets"))
+        }
+        lines.append(String(localized: "Logged sets only. Warm-ups excluded. Missing values and unmapped muscles omitted."))
+        let preview = lines.joined(separator: "\n")
+        return DisclosureGroup("Report preview") {
+            Text(preview).frame(maxWidth: .infinity, alignment: .leading)
+            ShareLink(item: preview) { Label("Share summary", systemImage: "square.and.arrow.up") }
+        }.performanceCard()
+    }
+
+}
+
+private struct DistributionCard: View {
+    let rows: [MovementResult]
+    @State private var secondary = false
+    @State private var muscle: String?
+    @State private var gender = BodyGender.profileChoice
+
+    var body: some View {
+        let groups = MuscleExposure.groups(rows, includeSecondary: secondary)
+        let names = groups.keys.sorted { (groups[$0]?.count ?? 0) > (groups[$1]?.count ?? 0) }
+        var levels = [String: Int]()
+        for name in names where muscle == nil || muscle == name {
+            let exact = MuscleGroup.allCases.first { $0.rawValue.caseInsensitiveCompare(name) == .orderedSame }
+            for group in exact.map({ [$0] }) ?? MuscleGroup.groups(for: name) where group != .cardio {
+                for id in group.svgIDs { levels[id] = max(levels[id] ?? 0, groups[name]?.intensity ?? 0) }
+            }
+        }
+        let high = Set(levels.filter { $0.value == 3 }.keys)
+        let mid = Set(levels.filter { $0.value == 2 }.keys)
+        let low = Set(levels.filter { $0.value == 1 }.keys)
         return VStack(alignment: .leading, spacing: Performance.Space.sm) {
             Text("Muscle distribution").font(Performance.TypeStyle.section)
-            Text("Exercise entries by primary muscle").font(.subheadline).foregroundStyle(Performance.Ink.secondary)
-            if !ids.isEmpty {
-                Picker("Anatomy", selection: $gender) {
-                    ForEach(BodyGender.allCases, id: \.self) { option in Text(option.rawValue.capitalized).tag(option) }
-                }.performanceSegments()
-                TrainingAnatomy(gender: gender, recent: ids, prior: []).accessibilityHidden(true)
-                    .onChange(of: BodyGender.profileChoice) { _, choice in gender = choice }
-            }
-            if names.isEmpty { Text("No exercises recorded in this period.") }
+            Toggle("Include secondary muscles", isOn: $secondary)
+            Text("Sets per group · unmarked 0 or unmapped · light 1–3 · orange 4–8 · red 9+. Exposure only. Secondary sets can appear in several groups.")
+                .font(.footnote)
+            Picker("Anatomy", selection: $gender) {
+                ForEach(BodyGender.allCases, id: \.self) { option in Text(option.rawValue.capitalized).tag(option) }
+            }.performanceSegments()
+            TrainingAnatomy(gender: gender, recent: high, prior: mid, low: low).accessibilityHidden(true)
+                .onChange(of: BodyGender.profileChoice) { _, choice in gender = choice }
+                .onChange(of: names) { _, _ in muscle = nil }
+            if levels.isEmpty { Text("No mapped exposure. See recorded groups below.") }
             ForEach(names, id: \.self) { name in
-                LabeledContent(name, value: counts[name] ?? 0, format: .number)
+                if let group = groups[name] {
+                    Button { muscle = muscle == name ? nil : name } label: {
+                        VStack(alignment: .leading) {
+                            Text(name).bold()
+                            Text("\(group.primary) primary · \(group.secondary) secondary · \(group.sessions.count) workouts")
+                            if let latest = group.sessions.values.max() { Text("Last recorded \(latest, style: .date)") }
+                        }.frame(maxWidth: .infinity, alignment: .leading)
+                    }.accessibilityAddTraits(muscle == name ? .isSelected : [])
+                    if muscle == name {
+                        ForEach(group.sessions.sorted { $0.value > $1.value }, id: \.key) { pair in
+                            Text(pair.value.formatted())
+                        }
+                    }
+                }
             }
         }.performanceCard()
     }
 }
 
-// MARK: - Progress Charts View
-
 struct ProgressChartsView: View {
     @Query(sort: \WorkoutSession.date, order: .reverse) private var sessions: [WorkoutSession]
-    @Query(sort: \PersonalRecord.achievedDate, order: .reverse) private var prs: [PersonalRecord]
     @State private var settings = UserSettings.shared
 
     @Environment(AwardCenter.self) private var awards
     @State private var selectedTab = 0
     @State private var timeRange: ChartTimeRange = .threeMonths
-    @State private var selectedExercise: String = ""
+    @State private var selectedExercise: UUID?
+    @State private var query = ""
 
-    private let tabs = ["Volume", "1RM", "PRs", "Streak"]
+    private let tabs = ["Volume", "Trends", "PRs", "Streak"]
 
     var body: some View {
         VStack(spacing: 0) {
@@ -194,12 +337,6 @@ struct ProgressChartsView: View {
         .background(Performance.Ink.background)
         .navigationTitle("Charts & Records")
         .navigationBarTitleDisplayMode(.inline)
-        .task {
-            // Default to first exercise
-            if selectedExercise.isEmpty, let name = topExerciseNames.first {
-                selectedExercise = name
-            }
-        }
     }
 
     // MARK: - Filtered Data
@@ -211,23 +348,14 @@ struct ProgressChartsView: View {
         return finished.filter { $0.date >= cutoff }
     }
 
-    private var topExerciseNames: [String] {
-        let names = sessions.filter(\.isFinished)
-            .flatMap { $0.sessionExercises }
-            .compactMap { $0.exercise?.name }
-        var freq: [String: Int] = [:]
-        for n in names { freq[n, default: 0] += 1 }
-        return freq.sorted { $0.value > $1.value }.prefix(10).map(\.key)
-    }
-
     private var unit: String { settings.weightUnit.rawValue }
 
     // MARK: - Volume Tab
 
     private var volumeTab: some View {
-        let data = volumeByDay
+        let data = volumeByDay.filter { $0.volume > 0 }
         return VStack(alignment: .leading, spacing: 12) {
-            chartCard(title: "Volume Over Time", subtitle: "Total weight lifted per training day") {
+            chartCard(title: "Volume Over Time", subtitle: "Recorded external load × reps, excluding warm-ups") {
                 if data.isEmpty {
                     emptyChart
                 } else {
@@ -246,94 +374,40 @@ struct ProgressChartsView: View {
                 }
             }
 
-            summaryCard(stats: [
+            if !data.isEmpty { summaryCard(stats: [
                 ("Total Sessions", "\(filteredSessions.count)"),
                 ("Total Volume", "\(totalVolume.formatted(.number.precision(.fractionLength(0)))) \(unit)"),
                 ("Best Session", "\(bestSessionVolume.formatted(.number.precision(.fractionLength(0)))) \(unit)")
-            ])
+            ]) }
         }
     }
 
     // MARK: - 1RM Tab
 
     private var oneRMTab: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            // Exercise picker
-            Menu {
-                ForEach(topExerciseNames, id: \.self) { name in
-                    Button(name) { selectedExercise = name }
-                }
-            } label: {
-                HStack {
-                    Text(selectedExercise.isEmpty ? "Select Exercise" : selectedExercise)
-                        .font(.headline)
-                    Image(systemName: "chevron.down")
-                        .font(.caption)
-                }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 8)
-                .background(Color(.systemGray5))
-                .clipShape(RoundedRectangle(cornerRadius: 10))
-            }
-
-            let data = oneRMHistory(for: selectedExercise)
-            chartCard(title: "Estimated 1RM", subtitle: "Epley formula: weight × (1 + reps/30)") {
-                if data.isEmpty {
-                    emptyChart
-                } else {
-                    Chart(data, id: \.date) { item in
-                        LineMark(
-                            x: .value("Date", item.date),
-                            y: .value("1RM", item.value)
-                        )
-                        .foregroundStyle(Color.purple.gradient)
-                        .lineStyle(StrokeStyle(lineWidth: 2))
-
-                        PointMark(x: .value("Date", item.date), y: .value("Estimated 1RM", item.value))
-                            .foregroundStyle(Performance.Ink.analytics)
-                            .accessibilityLabel(Text(item.date, style: .date))
-                            .accessibilityValue(Text("\(item.value, format: .number) \(unit)"))
+        let rows = MovementResult.history(filteredSessions)
+        let exercises = Dictionary(grouping: rows, by: { $0.exercise.id }).values.compactMap { $0.first?.exercise }
+            .filter { ExerciseRegistry.matchesSearch(query, name: $0.name, fields: [$0.equipment], custom: $0.isUserCreated) }
+            .sorted { $0.name < $1.name }
+        let choice = exercises.first { $0.id == selectedExercise } ?? exercises.first
+        return VStack(alignment: .leading) {
+            TextField("Search exercises and aliases", text: $query).textFieldStyle(.roundedBorder)
+            if let choice {
+                Menu {
+                    ForEach(exercises, id: \.id) { exercise in
+                        Button("\(exercise.name) · \(exercise.equipment)") { selectedExercise = exercise.id }
                     }
-                    .frame(height: 200)
-                    .chartYAxisLabel(unit)
+                } label: {
+                    Label("\(choice.name) · \(choice.equipment)", systemImage: "chevron.down")
                 }
-            }
-
-            if let best = data.map(\.value).max() {
-                summaryCard(stats: [
-                    ("Best Est. 1RM", "\(best.formatted(.number.precision(.fractionLength(1)))) \(unit)"),
-                    ("Sessions Tracked", "\(data.count)"),
-                    ("Progress", progressDelta(data))
-                ])
-            }
-
-            // Progressive overload suggestion
-            if let suggestion = progressiveOverloadSuggestion(for: selectedExercise) {
-                HStack(spacing: 12) {
-                    Image(systemName: "arrow.up.circle.fill")
-                        .font(.title2)
-                        .foregroundStyle(.green)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Progressive Overload Suggestion")
-                            .font(.headline)
-                        Text("Try \(suggestion.formatted(.number.precision(.fractionLength(1)))) \(unit) next session")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .padding()
-                .background(Color.green.opacity(0.1))
-                .clipShape(RoundedRectangle(cornerRadius: 12))
-            }
+                MovementChart(rows: rows, filterID: choice.id).id(choice.id)
+            } else { emptyChart }
         }
     }
-
-    // MARK: - PRs Tab
 
     private var prsTab: some View {
         VStack(alignment: .leading, spacing: 12) {
             let earned = ProgressRecord.earned(filteredSessions, keys: awards.snapshot?.ledger.records ?? [])
-            let saved = prs.filter { $0.achievedDate >= (timeRange.cutoffDate ?? .distantPast) && $0.achievedDate <= .now }
             ForEach(earned) { row in
                 VStack(alignment: .leading, spacing: Performance.Space.xs) {
                     Label(row.name, systemImage: "trophy.fill").foregroundStyle(Performance.Ink.achievement)
@@ -341,38 +415,12 @@ struct ProgressChartsView: View {
                     Text(row.date, style: .date).font(.caption)
                 }.performanceCard()
             }
-            if saved.isEmpty && earned.isEmpty {
+            if earned.isEmpty {
                 ContentUnavailableView(
                     "No PRs Yet",
                     systemImage: "trophy.fill",
                     description: Text("Choose a wider period or log comparable sets to track improvements.")
                 )
-            } else {
-                ForEach(saved) { pr in
-                    HStack(spacing: 14) {
-                        ZStack {
-                            Circle()
-                                .fill(Color.yellow.opacity(0.15))
-                                .frame(width: 48, height: 48)
-                            Image(systemName: "trophy.fill")
-                                .foregroundStyle(.yellow)
-                        }
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(pr.exerciseName)
-                                .font(.headline)
-                            Text("\(WeightUnit.kg.convert(pr.maxWeight, to: settings.weightUnit), format: .number) \(unit) × \(pr.maxReps)")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        Text(pr.achievedDate.formatted(date: .abbreviated, time: .omitted))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    .padding()
-                    .background(Performance.Ink.surface)
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
-                }
             }
         }
     }
@@ -421,8 +469,8 @@ struct ProgressChartsView: View {
         let cal = Calendar.current
         let grouped = Dictionary(grouping: filteredSessions) { cal.startOfDay(for: $0.date) }
         return grouped.map { date, sesh in
-            let v = sesh.flatMap { $0.sessionExercises }.flatMap { $0.sets }
-                .reduce(0) { $0 + Double($1.weight) * Double($1.reps) }
+            let v = sesh.flatMap { $0.sessionExercises }.flatMap { $0.measuredSets }
+                .reduce(0) { $0 + $1.trainingVolume }
             return (date, WeightUnit.kg.convert(v, to: settings.weightUnit))
         }.sorted { $0.date < $1.date }
     }
@@ -433,38 +481,6 @@ struct ProgressChartsView: View {
 
     private var bestSessionVolume: Double {
         WeightUnit.kg.convert(filteredSessions.map { $0.totalVolume() }.max() ?? 0, to: settings.weightUnit)
-    }
-
-    private func oneRMHistory(for exerciseName: String) -> [(date: Date, value: Double)] {
-        guard !exerciseName.isEmpty else { return [] }
-        return filteredSessions.compactMap { session -> (Date, Double)? in
-            let best = session.sessionExercises
-                .filter { $0.exercise?.name == exerciseName }
-                .flatMap { $0.sets.filter { $0.setType == .working } }
-                .map { $0.estimatedOneRepMax }
-                .max() ?? 0
-            return best > 0 ? (session.date, WeightUnit.kg.convert(best, to: settings.weightUnit)) : nil
-        }.sorted { $0.0 < $1.0 }
-    }
-
-    private func progressiveOverloadSuggestion(for exerciseName: String) -> Double? {
-        guard !exerciseName.isEmpty else { return nil }
-        let recentSessions = sessions.filter(\.isFinished).prefix(3)
-        let recentSets = recentSessions.flatMap { $0.sessionExercises }
-            .filter { $0.exercise?.name == exerciseName }
-            .flatMap { $0.sets.filter { $0.setType == .working } }
-        guard !recentSets.isEmpty else { return nil }
-        let maxW = recentSets.map { $0.weight }.max() ?? 0
-        guard maxW > 0 else { return nil }
-        let avgReps = recentSets.map { $0.reps }.reduce(0, +) / recentSets.count
-        return WeightUnit.kg.convert(avgReps >= 10 ? maxW + 2.5 : maxW, to: settings.weightUnit)
-    }
-
-    private func progressDelta(_ data: [(date: Date, value: Double)]) -> String {
-        guard data.count >= 2 else { return "–" }
-        let delta = data.last!.value - data.first!.value
-        let sign = delta >= 0 ? "+" : ""
-        return "\(sign)\(delta.formatted(.number.precision(.fractionLength(1)))) \(unit)"
     }
 
     private var attendance = TrainingAttendance()

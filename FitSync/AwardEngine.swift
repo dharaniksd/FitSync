@@ -91,9 +91,11 @@ struct AwardCatalog: Codable, Sendable {
         let config = try JSONDecoder().decode(Rewards.self, from: rewards)
         let rules = catalog.achievements
         guard catalog.schemaVersion == 1, config.schemaVersion == 1,
-              rules.count == 130, Set(rules.map(\.id)).count == rules.count,
+              rules.count >= 130, Set(rules.map(\.id)).count == rules.count,
               Set(rules.map(\.assetName)).count == rules.count,
               config.ranks.first?.minimumXP == 0,
+              config.ranks.enumerated().allSatisfy({ $0.element.level == $0.offset + 1 }),
+              (config.ranks.last?.minimumXP ?? 0) <= rules.filter(\.enabled).reduce(0, { $0 + $1.xpReward }),
               zip(config.ranks, config.ranks.dropFirst()).allSatisfy({ $0.minimumXP < $1.minimumXP }),
               rules.allSatisfy({ rule in
                   rule.operator == "gte" && rule.targetValue.isFinite && rule.targetValue > 0 &&
@@ -106,12 +108,21 @@ struct AwardCatalog: Codable, Sendable {
     }
 }
 
-struct AwardWorkout: Codable, Sendable {
-    struct Work: Codable, Sendable {
+struct AwardWorkout: Codable, Equatable, Sendable {
+    struct Work: Codable, Equatable, Sendable {
         let exercise: UUID
         let name, muscle, equipment: String
         let cardio: Bool
         let kg, reps, seconds: Double
+        var category: String?
+        var distance: Int?
+        var assisted = false
+
+        var valid: Bool {
+            kg.isFinite && kg >= 0 && reps.isFinite && reps >= 0 && seconds.isFinite && seconds >= 0 &&
+            (0...1_000_000).contains(distance ?? 0) && (reps > 0 || seconds > 0 || (distance ?? 0) > 0) &&
+            (kg * reps).isFinite
+        }
     }
     let id: UUID
     let start, end: Date
@@ -119,14 +130,23 @@ struct AwardWorkout: Codable, Sendable {
     let sets: [Work]
     var bodyMassKg: Double?
     var distancesKm: [String:Double] = [:]
+    var standaloneCardio = false
+    var estimatedEnd = false
+
+    var valid: Bool {
+        duration.isFinite && duration >= 0 && start.timeIntervalSinceReferenceDate.isFinite &&
+        end.timeIntervalSinceReferenceDate.isFinite && end >= start &&
+        (duration > 0 || sets.contains(where: \.valid))
+    }
 }
 
-struct AwardHistory: Sendable {
+struct AwardHistory: Equatable, Sendable {
     var workouts: [AwardWorkout] = []
     var resume: AwardRollup?
     var keepRollup = false
     var goals: [UUID:Date] = [:]
     var programs: [UUID:Date] = [:]
+    var estimatedPrograms: Set<UUID> = []
     // Dated evidence supplied by integrations, never inferred from current settings.
     var weeklyTargets: [Date:Int] = [:]
     var majorGroups: [Date:Set<String>] = [:]
@@ -139,6 +159,14 @@ struct AwardLedger: Codable, Sendable, Equatable {
         let earnedAt, detectedAt: Date
         let event: UUID?
         let version, xp: Int
+        // Older grants retain their recorded date. Never display a derived end as an exact unlock.
+        var estimatedDate: Bool?
+
+        var qualificationDate: Date? { estimatedDate == true ? nil : earnedAt }
+        func isRecent(at now: Date) -> Bool {
+            guard let qualificationDate else { return false }
+            return (0..<60).contains(now.timeIntervalSince(qualificationDate))
+        }
     }
     var rollup: AwardRollup?
     var firstWeekday = 2
@@ -146,6 +174,28 @@ struct AwardLedger: Codable, Sendable, Equatable {
     var targets: [Date:Int] = [:]
     var grants: [String:Grant] = [:]
     var values: [String:Double] = [:]
+    // Missing in legacy payloads. Favorites remain independent and unlimited.
+    var featured: [String]?
+    var plans: [Date: TrophyPlan]?
+    var recoveryResults: [Date: Bool]?
+
+    mutating func prioritizeFeature(_ id: String) {
+        guard grants[id] != nil, var pins = featured, pins.contains(id) else { return }
+        pins.removeAll { $0 == id }
+        featured = [id] + pins
+    }
+
+    mutating func toggleFeatured(_ id: String) {
+        guard grants[id] != nil else { return }
+        var selection = featured ?? []
+        if selection.contains(id) {
+            selection.removeAll { $0 == id }
+        } else if selection.count < 5 {
+            selection.append(id)
+        }
+        featured = selection.isEmpty ? nil : selection
+    }
+
     var favorites: Set<String> = []
     var records: Set<String> = []
     var xp: Int { grants.values.reduce(0) { $0 + $1.xp } }
@@ -208,14 +258,15 @@ struct AwardEngine: AwardEvaluating {
             default: ledger.values[rule.id] = 0
             }
         }
-        func capture(_ date: Date, _ source: UUID?) {
+        func capture(_ date: Date, _ source: UUID?, estimated: Bool = false) {
             for kind in changed {
                 for (key,current) in values[kind] ?? [:] {
                     for rule in registry[kind.rawValue + ":" + key] ?? [] {
                         ledger.values[rule.id] = current
                         if current >= rule.targetValue && ledger.grants[rule.id] == nil {
                             ledger.grants[rule.id] = .init(earnedAt: date, detectedAt: now, event: source,
-                                                          version: catalog.schemaVersion, xp: rule.xpReward)
+                                                          version: catalog.schemaVersion, xp: rule.xpReward,
+                                                          estimatedDate: estimated ? true : nil)
                         }
                     }
                 }
@@ -244,7 +295,7 @@ struct AwardEngine: AwardEvaluating {
             add(.weeklyGoalAfterInactivity,0)
         }
         for workout in history.workouts.sorted(by: { ($0.end,$0.id.uuidString) < ($1.end,$1.id.uuidString) })
-        where seen.insert(workout.id).inserted {
+        where workout.valid && seen.insert(workout.id).inserted {
             let day = cal.startOfDay(for: workout.start), monday = week(day)
             add(.totalCompletedWorkouts)
             if workout.duration.isFinite && workout.duration > 0 { add(.totalWorkoutDurationHours, workout.duration / 3600) }
@@ -273,23 +324,27 @@ struct AwardEngine: AwardEvaluating {
                 if ["running","walking"].contains(mode) { best(.bestSingleSessionDistanceKm,km,key: "running+walking") }
             }
             var groups = Set<String>(), used = Set<String>(), strength = Set<UUID>()
-            var cardio = false, stretching = false
+            var cardio = workout.standaloneCardio, stretching = false
+            if cardio && workout.duration.isFinite && workout.duration > 0 {
+                add(.totalCardioDurationHours, workout.duration / 3600)
+            }
             var sessionLoads = [RecordKey:Double](), sessionReps = [RecordKey:Double]()
-            for item in workout.sets where item.kg.isFinite && item.kg >= 0 && (item.reps > 0 || item.seconds > 0) {
+            for item in workout.sets where item.valid {
                 exercises.insert(item.exercise)
                 add(.totalCompletedWorkingSets)
                 if let equipment = Self.equipment[item.equipment] { used.insert(equipment) }
                 if let group = Self.group[item.muscle] { groups.insert(group) }
-                if ["stretching","mobility"].contains(item.name) { stretching = true; continue }
+                if ["stretch", "mobility"].contains(item.category ?? "") || ["stretching","mobility"].contains(item.name) { stretching = true; continue }
                 if item.cardio {
                     cardio = true
                     add(.totalCardioDurationHours,max(0,item.seconds) / 3600)
                     continue
                 }
+                if let category = item.category, category != "strength" { continue }
                 strength.insert(item.exercise)
                 guard item.reps > 0 else { continue }
                 add(.totalCompletedWorkingReps,item.reps)
-                guard !item.name.contains("assisted"), !item.equipment.contains("assisted") else { continue }
+                guard !item.assisted, !item.name.contains("assisted"), !item.equipment.contains("assisted") else { continue }
                 let kg = item.equipment == "bodyweight" ? 0 : item.kg
                 add(.totalExternalLoadVolumeKg,kg * item.reps)
                 if let move = Self.moves[item.name] {
@@ -346,7 +401,7 @@ struct AwardEngine: AwardEvaluating {
                 add(.bestMuscleGoalStreak,0)
                 if goals.allSatisfy({ $0.value > 0 && trained[$0.key,default: 0] >= $0.value }) { qualify(.bestMuscleGoalStreak,monday) }
             }
-            capture(workout.end,workout.id)
+            capture(workout.end,workout.id,estimated: workout.estimatedEnd)
         }
         if history.keepRollup {
             ledger.rollup = AwardRollup(values: values, seen: seen, exercises: exercises, improved: improved,
@@ -362,7 +417,7 @@ struct AwardEngine: AwardEvaluating {
         for (metric,events) in [(AwardMetric.completedPersonalizedGoals,history.goals),(.completedWorkoutPrograms,history.programs)] {
             for (id,date) in events.sorted(by: { ($0.value,$0.key.uuidString) < ($1.value,$1.key.uuidString) }) {
                 add(metric)
-                capture(date,id)
+                capture(date, id, estimated: metric == .completedWorkoutPrograms && history.estimatedPrograms.contains(id))
             }
         }
         capture(now,nil)
@@ -381,4 +436,96 @@ struct AwardEngine: AwardEvaluating {
                             "bicycle":"bicycle","pec deck machine":"machine","hack squat machine":"machine",
                             "assisted dip machine":"machine","assisted pull-up machine":"machine","sled":"sled",
                             "jump rope":"rope","ropes":"rope","agility ladder":"ladder"]
+}
+
+extension AwardEngine {
+    // Resolve only unambiguous activities from the canonical library.
+    static func distanceMode(_ name: String) -> String? {
+        switch name.lowercased() {
+        case "walking", "walk", "indoor walk", "outdoor walk", "brisk walking", "treadmill walk", "incline treadmill walk": "walking"
+        case "running", "indoor run", "outdoor run", "jogging", "trail running", "hill running", "treadmill run", "sprinting": "running"
+        case "cycling", "indoor cycling", "outdoor cycling", "cycling (outdoor)", "cycling (cardio)", "stationary bike", "spin cycling", "recumbent cycling": "cycling"
+        default: nil
+        }
+    }
+}
+
+extension AwardLedger {
+    func recommendations(in catalog: AwardCatalog, preferredCategory: String? = nil) -> [AwardRule] {
+        let allowed: Set<AwardMetric> = [
+            .totalCompletedWorkouts, .uniqueActiveDays, .uniqueCompletedExercises,
+            .uniqueEquipmentCategories, .completedStretchingSessions, .equipmentWorkoutCount,
+            .totalPersonalRecordImprovements, .distinctExercisesWithImprovedRecords,
+            .completedCardioSessions, .totalWorkoutDurationHours
+        ]
+        var candidates: [(rule: AwardRule, score: Double)] = []
+        for rule in catalog.achievements {
+            guard rule.enabled, grants[rule.id] == nil, let kind = rule.kind, allowed.contains(kind),
+                  let current = values[rule.id], current.isFinite, current > 0, current < rule.targetValue else { continue }
+            let remaining = rule.targetValue - current
+            let progress = current / rule.targetValue
+            guard progress >= 0.5 || remaining <= 5 else { continue }
+            let score = progress + 0.15 / (1 + remaining) + (rule.category == preferredCategory ? 0.08 : 0)
+            candidates.append((rule, score))
+        }
+        candidates.sort { $0.score == $1.score ? $0.rule.id < $1.rule.id : $0.score > $1.score }
+        var categories = Set<String>()
+        return Array(candidates.map(\.rule).filter { categories.insert($0.category).inserted }.prefix(5))
+    }
+}
+
+struct TrophyPlan: Codable, Equatable, Sendable {
+    var muscles: [String: Int] = [:]
+    var recovery = ""
+}
+
+enum TrophyPlanChange: Sendable {
+    case schedule(TrophyPlan)
+    case confirm(week: Date, followed: Bool)
+}
+
+extension AwardLedger {
+    var awardCalendar: Calendar {
+        var calendar = Calendar(identifier: .iso8601)
+        calendar.firstWeekday = firstWeekday
+        calendar.timeZone = TimeZone(identifier: zone) ?? .gmt
+        return calendar
+    }
+
+    func plan(for week: Date) -> TrophyPlan? {
+        plans?.filter { $0.key <= week }.max { $0.key < $1.key }?.value
+    }
+
+    mutating func apply(_ change: TrophyPlanChange, now: Date) {
+        let calendar = awardCalendar
+        guard let current = calendar.dateInterval(of: .weekOfYear, for: now) else { return }
+        switch change {
+        case .schedule(let plan):
+            var versions = plans ?? [:]
+            versions[current.end] = plan
+            plans = versions
+        case .confirm(let week, let followed):
+            guard week < current.start, calendar.dateInterval(of: .weekOfYear, for: week)?.start == week,
+                  let plan = plan(for: week), !plan.recovery.isEmpty else { return }
+            var results = recoveryResults ?? [:]
+            results[week] = followed
+            recoveryResults = results
+        }
+    }
+
+    func addPlanEvidence(to history: inout AwardHistory) {
+        let calendar = awardCalendar
+        for workout in history.workouts {
+            guard let week = calendar.dateInterval(of: .weekOfYear, for: workout.start)?.start,
+                  let plan = plan(for: week), !plan.muscles.isEmpty else { continue }
+            history.muscleTargets[week] = plan.muscles
+            history.majorGroups[week] = Set(plan.muscles.keys)
+        }
+        for (week, followed) in recoveryResults ?? [:] {
+            // The last instant of the completed week is the earliest qualifying date.
+            if let end = calendar.dateInterval(of: .weekOfYear, for: week)?.end {
+                history.recoveryWeeks[end.addingTimeInterval(-1)] = followed
+            }
+        }
+    }
 }

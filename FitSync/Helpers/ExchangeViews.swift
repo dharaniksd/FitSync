@@ -125,7 +125,7 @@ private struct PromptEditor: View {
                 Toggle("Completed workouts", isOn: $prefs.history)
                 if prefs.history { Toggle("Sets, loads and possible substitutions", isOn: $prefs.details) }
                 Toggle("Training days, volume and sets by muscle", isOn: $prefs.summary)
-                Toggle("Personal records", isOn: $prefs.records)
+                Toggle("Best recorded loads in period", isOn: $prefs.records)
                 Toggle("Body measurements", isOn: $prefs.body)
                 Toggle("Limitations", isOn: $prefs.includeLimitations)
                 if prefs.includeLimitations { TextField("Limitations", text: $prefs.limitations, axis: .vertical) }
@@ -335,7 +335,11 @@ private struct ImportReview: View {
                             Text(verbatim: ref.name)
                             switch choice {
                             case .existing(let id):
-                                let name = exercises.first { $0.id == id }?.name ?? "?"
+                                let matched = exercises.first { $0.id == id }
+                                let name = matched?.name ?? "?"
+                                if let matched, let incoming = ref.tracking, matched.tracking != incoming {
+                                    Label("Tracking conflicts with the library. Correct the source or skip this exercise.", systemImage: "exclamationmark.triangle")
+                                }
                                 Text("Reuse existing: \(name)").foregroundStyle(.secondary)
                             case .unresolved: Text("Needs review").foregroundStyle(.orange)
                             case .create: Text("Create custom exercise")

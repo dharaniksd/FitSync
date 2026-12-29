@@ -153,7 +153,7 @@ extension MuscleGroup {
         case .triceps:    return ["deltoid_posterior_l", "deltoid_posterior_r"]
         case .quads:      return ["rectus_abdominis", "iliopsoas_l", "iliopsoas_r"]
         case .hamstrings: return ["gluteus_maximus_l", "gluteus_maximus_r", "gastrocnemius_l", "gastrocnemius_r"]
-        case .glutes:     return ["hamstrings_l", "hamstrings_r", "erector_spinae_l", "erector_spinae_r"]
+        case .glutes:     return MuscleGroup.hamstrings.svgIDs + MuscleGroup.lowerBack.svgIDs
         case .shoulders:  return ["trapezius_upper_l", "trapezius_upper_r", "triceps_brachii_l", "triceps_brachii_r"]
         default:          return []
         }

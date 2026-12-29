@@ -613,6 +613,7 @@ private struct DefaultExerciseAnimation: View {
 // MARK: - Large (Detail) version
 
 struct ExerciseAnimationDetailView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let exercise: Exercise
     var height: CGFloat = 240
 
@@ -620,7 +621,11 @@ struct ExerciseAnimationDetailView: View {
         let config = AnimationConfig.config(for: exercise)
         ZStack {
             Rectangle().fill(config.background)
-            config.animation(height * 0.72)
+            if reduceMotion {
+                Image(systemName: exercise.exerciseType.systemImage).font(.largeTitle)
+            } else {
+                config.animation(height * 0.72)
+            }
             // Muscle group label badge
             VStack {
                 Spacer()

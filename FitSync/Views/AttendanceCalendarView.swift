@@ -224,6 +224,16 @@ struct GymTrackerView: View {
                 attendanceRateBadge
             }
             TrackerCalendarGrid(selectedDate: $selectedDate, attendedDays: monthDays, recordedDays: recordedDays)
+            let workouts = sessions.filter { calendar.isDate($0.date, inSameDayAs: selectedDate) }
+            Text("\(selectedDate, style: .date) · \(workouts.count) completed workouts")
+            ForEach(workouts.sorted { $0.date < $1.date }, id: \.id) { session in
+                NavigationLink {
+                    SessionDetailView(session: session)
+                } label: {
+                    LabeledContent(session.date.formatted(date: .omitted, time: .shortened),
+                                   value: session.duration > 0 ? session.formattedDuration() : "—")
+                }.accessibilityIdentifier("calendar.workout")
+            }
         }
         .padding(16)
         .background(Performance.Ink.surface,
@@ -388,7 +398,7 @@ private struct TrackerCalendarGrid: View {
             LazyVGrid(columns: columns, spacing: 4) {
                 ForEach(dayLetters.indices, id: \.self) { i in
                     Text(dayLetters[i])
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.caption2.weight(.semibold))
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity)
                         .frame(height: 24)
@@ -398,8 +408,14 @@ private struct TrackerCalendarGrid: View {
                     if let day = daysInMonth[i] {
                         let date = cal.startOfDay(for: day)
                         let isToday = cal.isDateInToday(day)
-                        CalendarDayCell(day: day, attended: attendedDays.contains(date),
-                                        hasRecord: recordedDays.contains(date), isToday: isToday)
+                        Button { selectedDate = day } label: {
+                            CalendarDayCell(day: day, attended: attendedDays.contains(date),
+                                            hasRecord: recordedDays.contains(date) || attendedDays.contains(date), isToday: isToday)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(Text(day, style: .date))
+                        .accessibilityValue(attendedDays.contains(date) ? Text("Attended") : recordedDays.contains(date) ? Text("Rest or missed") : Text("No record"))
+                        .accessibilityAddTraits(cal.isDate(day, inSameDayAs: selectedDate) ? .isSelected : [])
                     } else {
                         Color.clear.frame(height: 36)
                     }
@@ -445,7 +461,7 @@ private struct CalendarDayCell: View {
                 )
             VStack(spacing: 1) {
                 Text("\(Calendar.current.component(.day, from: day))")
-                    .font(.system(size: 13, weight: isToday ? .bold : .medium))
+                    .font(.footnote.weight(isToday ? .bold : .medium))
                     .foregroundStyle(fg)
                 if hasRecord {
                     Image(systemName: attended ? "checkmark" : "xmark").font(.caption2.bold())
@@ -552,7 +568,10 @@ private struct SessionLogRow: View {
 // MARK: - Gym Session Detail View
 
 private struct GymSessionDetailView: View {
+    @State private var saveFailed = false
     @Bindable var record: AttendanceRecord
+    @State private var confirmDeletion = false
+    @State private var deletionFailed = false
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
 
@@ -656,21 +675,40 @@ private struct GymSessionDetailView: View {
 
                 // Delete
                 Section {
-                    Button("Delete Session", role: .destructive) {
-                        context.delete(record)
-                        try? context.save()
-                        dismiss()
-                    }
+                    Button("Delete Attendance Only", role: .destructive) { confirmDeletion = true }
+                        .confirmationDialog("Delete this attendance record?", isPresented: $confirmDeletion, titleVisibility: .visible) {
+                            Button("Delete Attendance", role: .destructive) {
+                                do {
+                                    try LibraryWrite.save(in: context) { context.delete(record) }
+                                    dismiss()
+                                } catch {
+                                    deletionFailed = true
+                                }
+                            }
+                            Button("Cancel", role: .cancel) {}
+                        } message: {
+                            Text("Your workout and Apple Health records stay intact. A completed workout can still count toward attendance.")
+                        }
+                        .alert("Couldn’t delete attendance. Try again.", isPresented: $deletionFailed) {
+                            Button("OK", role: .cancel) {}
+                        }
                 }
             }
             .navigationTitle("Session Details")
             .navigationBarTitleDisplayMode(.inline)
+            .alert("Couldn’t save attendance. Try again.", isPresented: $saveFailed) {
+                Button("OK", role: .cancel) {}
+            }
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") {
                         saveNotes()
-                        try? context.save()
-                        dismiss()
+                        do {
+                            try context.save()
+                            dismiss()
+                        } catch {
+                            saveFailed = true
+                        }
                     }
                 }
             }
@@ -699,6 +737,7 @@ private struct GymSessionDetailView: View {
 // MARK: - New Gym Session View
 
 private struct NewGymSessionView: View {
+    @State private var saveFailed = false
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
 
@@ -792,6 +831,9 @@ private struct NewGymSessionView: View {
             }
             .navigationTitle("Log Session")
             .navigationBarTitleDisplayMode(.inline)
+            .alert("Couldn’t save attendance. Try again.", isPresented: $saveFailed) {
+                Button("OK", role: .cancel) {}
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
@@ -807,9 +849,12 @@ private struct NewGymSessionView: View {
                             notes: composedNotes,
                             duration: TimeInterval(durationMinutes * 60)
                         )
-                        context.insert(record)
-                        try? context.save()
-                        dismiss()
+                        do {
+                            try LibraryWrite.save(in: context) { context.insert(record) }
+                            dismiss()
+                        } catch {
+                            saveFailed = true
+                        }
                     }
                 }
             }

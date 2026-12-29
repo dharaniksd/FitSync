@@ -60,7 +60,8 @@ struct WorkoutAIAnalysisView: View {
                     } else {
                         if !report.insights.isEmpty { scoreCard }
                         CoachActivityCard(sessions: history, date: report.generatedAt)
-                        if let recovery = report.recoveryScore { RecoveryScoreCard(recovery: recovery) }
+                        Text("Recovery estimate unavailable. Workout history shows recorded exposure and cannot establish physical readiness.")
+                            .font(.footnote).foregroundStyle(.secondary)
                         if !report.insights.isEmpty { insightsSection(report: report) }
                         summaryCard(report: report)
                     }

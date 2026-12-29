@@ -1,3 +1,4 @@
+import OSLog
 import HealthKit
 import SwiftUI
 import WatchKit
@@ -20,11 +21,55 @@ final class WatchHealthWorkout: NSObject, HKWorkoutSessionDelegate, HKLiveWorkou
     private var failedEnd: Date?
     var needsRetry: Bool { failedEnd != nil }
 
+    private var receivedState = false
+    private var desired: WatchWorkout?
+    private var attempted: UUID?
+    private var pairedID: UUID? {
+        get { UserDefaults.standard.string(forKey: "pairedWorkout").flatMap(UUID.init(uuidString:)) }
+        set { UserDefaults.standard.set(newValue?.uuidString, forKey: "pairedWorkout") }
+    }
+    var standalone: Bool { session != nil && pairedID == nil }
+
+    func update(_ detail: WatchWorkout?) {
+        receivedState = true
+        desired = detail
+        guard !busy, !standalone else { return }
+        if let pairedID, pairedID != detail?.sessionID {
+            discard()
+            attempted = nil
+        }
+        guard let id = detail?.sessionID else { attempted = nil; return }
+        if let session {
+            if detail?.paused == true && session.state == .running { session.pause() }
+            if detail?.paused == false && session.state == .paused { session.resume() }
+        } else if detail?.paused == false, attempted != id {
+            attempted = id
+            let category = detail?.category.flatMap(WorkoutCategory.init(rawValue:)) ?? .strength
+            Task {
+                guard self.desired?.sessionID == id else { return }
+                await self.start(category, paired: id)
+                self.update(self.desired)
+            }
+        }
+    }
+
+    func retryTracking() {
+        attempted = nil
+        update(desired)
+    }
+
     func recover() async {
+        WorkoutDiagnostics.health.info("Checking for active Health session")
         guard session == nil, !busy, HKHealthStore.isHealthDataAvailable() else { return }
         busy = true
-        defer { busy = false }
+        defer { busy = false; if receivedState { update(desired) } }
         if let active = try? await store.recoverActiveWorkoutSession(), active.state != .ended {
+            let metadata = active.associatedWorkoutBuilder().metadata
+            if metadata["FitSyncWatchStandalone"] as? Bool == true {
+                pairedID = nil
+            } else if let value = metadata["FitSyncPairedSession"] as? String, let id = UUID(uuidString: value) {
+                pairedID = id
+            }
             attach(active)
             paused = active.state == .paused
             message = String(localized: "Recovered workout")
@@ -41,8 +86,12 @@ final class WatchHealthWorkout: NSObject, HKWorkoutSessionDelegate, HKLiveWorkou
         builder = live
     }
 
-    func start(_ category: WorkoutCategory) async {
-        guard session == nil, !busy, HKHealthStore.isHealthDataAvailable() else { return }
+    func start(_ category: WorkoutCategory, paired: UUID? = nil) async {
+        guard session == nil, !busy else { return }
+        guard HKHealthStore.isHealthDataAvailable() else {
+            message = String(localized: "Health is unavailable. You can still log paired sets.")
+            return
+        }
         busy = true
         defer { busy = false }
         message = ""
@@ -66,7 +115,15 @@ final class WatchHealthWorkout: NSObject, HKWorkoutSessionDelegate, HKLiveWorkou
                 message = String(localized: "Allow workout sharing in Health or use phone logging.")
                 return
             }
+            // Authorization can outlive the workout or a pause request.
+            if let paired {
+                guard desired?.sessionID == paired, desired?.paused == false else {
+                    attempted = nil
+                    return
+                }
+            } else if desired?.sessionID != nil { return }
             let active = try HKWorkoutSession(healthStore: store, configuration: category.configuration)
+            pairedID = paired
             attach(active)
             guard let builder else { return }
             let now = Date.now
@@ -77,11 +134,17 @@ final class WatchHealthWorkout: NSObject, HKWorkoutSessionDelegate, HKLiveWorkou
             meters = nil
             active.startActivity(with: now)
             try await builder.beginCollection(at: now)
+            // The phone owns export and matching for paired logs.
+            if let paired {
+                try await builder.addMetadata(["FitSyncPairedSession": paired.uuidString])
+                return
+            }
             let id = UUID().uuidString
             try await builder.addMetadata(["FitSyncWatchStandalone": true, HKMetadataKeyExternalUUID: id,
                                            HKMetadataKeySyncIdentifier: id, HKMetadataKeySyncVersion: 1])
             active.startMirroringToCompanionDevice { _, _ in }
         } catch {
+            pairedID = nil
             session?.delegate = nil
             session?.end()
             builder?.discardWorkout()
@@ -92,6 +155,12 @@ final class WatchHealthWorkout: NSObject, HKWorkoutSessionDelegate, HKLiveWorkou
     }
 
     func discard() {
+        WorkoutDiagnostics.health.info("Discarding temporary workout collection")
+        pairedID = nil
+        pulse = nil
+        average = nil
+        kcal = nil
+        meters = nil
         session?.delegate = nil
         session?.end()
         builder?.discardWorkout()
@@ -102,7 +171,12 @@ final class WatchHealthWorkout: NSObject, HKWorkoutSessionDelegate, HKLiveWorkou
     }
 
     func finish(_ date: Date? = nil) async {
-        guard !busy, let builder, let end = date ?? failedEnd else { return }
+        guard pairedID == nil, !busy, let builder, let end = date ?? failedEnd else { return }
+        guard builder.metadata["FitSyncWatchStandalone"] as? Bool == true else {
+            message = String(localized: "Health ownership is unclear. Review this workout on iPhone before saving.")
+            failedEnd = end
+            return
+        }
         busy = true
         defer { busy = false }
         do {
@@ -123,13 +197,21 @@ final class WatchHealthWorkout: NSObject, HKWorkoutSessionDelegate, HKLiveWorkou
         Task { @MainActor in
             guard self.session === workoutSession else { return }
             self.paused = state == .paused
-            if state == .ended { await self.finish(date) }
+            if state == .ended {
+                if self.pairedID != nil {
+                    self.discard()
+                    self.message = String(localized: "Live tracking ended. Sets are still saved.")
+                } else { await self.finish(date) }
+            } else if state == .running, self.desired?.paused == true, self.pairedID != nil {
+                workoutSession.pause()
+            }
         }
     }
 
     nonisolated func workoutSession(_ workoutSession: HKWorkoutSession, didFailWithError error: Error) {
         Task { @MainActor in
             guard self.session === workoutSession else { return }
+            if self.pairedID != nil { self.discard() }
             self.message = String(localized: "Workout interrupted. Check for another active workout.")
         }
     }
@@ -147,9 +229,13 @@ final class WatchHealthWorkout: NSObject, HKWorkoutSessionDelegate, HKLiveWorkou
         pulse = rate?.mostRecentQuantity()?.doubleValue(for: bpm)
         average = rate?.averageQuantity()?.doubleValue(for: bpm)
         kcal = builder.statistics(for: HKQuantityType(.activeEnergyBurned))?.sumQuantity()?.doubleValue(for: .kilocalorie())
-        let distance: HKQuantityTypeIdentifier = session?.workoutConfiguration.activityType == .cycling ? .distanceCycling : .distanceWalkingRunning
-        meters = builder.statistics(for: HKQuantityType(distance))?.sumQuantity()?.doubleValue(for: .meter())
-        guard UserDefaults.standard.bool(forKey: "sendLiveMetrics"), let session, session.state == .running,
+        let distance: HKQuantityTypeIdentifier? = switch session?.workoutConfiguration.activityType {
+        case .cycling: .distanceCycling
+        case .running, .walking, .hiking: .distanceWalkingRunning
+        default: nil
+        }
+        meters = distance.flatMap { builder.statistics(for: HKQuantityType($0))?.sumQuantity()?.doubleValue(for: .meter()) }
+        guard pairedID == nil, UserDefaults.standard.bool(forKey: "sendLiveMetrics"), let session, session.state == .running,
               !sending, Date.now.timeIntervalSince(lastSent) >= 5 else { return }
         let metrics = WatchMetrics(date: .now, pulse: pulse, average: average, kcal: kcal, meters: meters)
         guard let data = try? JSONEncoder().encode(metrics) else { return }
@@ -179,15 +265,18 @@ struct WatchHealthPanel: View {
                 Button("Retry Health save") { Task { await live.finish() } }
             } else if let session = live.session {
                 Text("Watch · Apple Health").font(.headline)
-                let elapsed = live.builder?.elapsedTime ?? 0
-                Text(Duration.seconds(elapsed), format: .time(pattern: .hourMinuteSecond))
+                let elapsed = live.builder?.elapsedTime
+                if let elapsed { Text(WorkoutMeasurement.clock(Int(elapsed))).monospacedDigit() }
                 if let pulse = live.pulse { Text("\(Int(pulse)) bpm") }
                 if let average = live.average { Text("Average \(Int(average)) bpm") }
                 if let energy = live.kcal { Text("\(Int(energy)) active kcal") }
                 if let meters = live.meters, meters > 0 {
                     let distance = meters / (miles ? 1609.344 : 1000)
                     Text("\(distance.formatted(.number.precision(.fractionLength(2)))) \(miles ? "mi" : "km")")
-                    Text("\(Duration.seconds(elapsed / distance).formatted(.time(pattern: .minuteSecond))) / \(miles ? "mi" : "km")")
+                    if let elapsed, elapsed > 0 {
+                        Text("Avg \(distance * 3600 / elapsed, format: .number.precision(.fractionLength(1))) \(miles ? "mph" : "km/h")")
+                        Text("Pace \(WorkoutMeasurement.clock(Int((elapsed / distance).rounded()))) / \(miles ? "mi" : "km")")
+                    }
                 }
                 Button(live.paused ? "Resume" : "Pause") { live.paused ? session.resume() : session.pause() }
                 Button("Finish") { ending = true }

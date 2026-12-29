@@ -5,7 +5,9 @@ func verify(_ ok: Bool, _ label: String) throws {
     guard ok else { throw ReceiverFailure.failed(label) }
     print("PASS", label)
 }
-let receiver = TrainingReceiver()
+let file = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+defer { try? FileManager.default.removeItem(at: file) }
+let receiver = TrainingReceiver(outbox: file)
 let now = Date.now
 let workout = WorkoutStatus(id: UUID(), start: now, exercises: 2, sets: 1, volume: 50, unit: "kg",
                             restEnd: now.addingTimeInterval(60), restStart: now)
@@ -28,3 +30,27 @@ try verify(receiver.snapshot == snapshot && !receiver.syncFailed && receiver.rec
 receiver.accept(old)
 receiver.accept(new)
 try verify(receiver.snapshot == snapshot && receiver.snapshot?.active == nil, "Out-of-order and duplicate delivery")
+
+let template = UUID()
+let target = WatchWorkout.Target(exercise: UUID(), name: "Press", count: 3, reps: 10, seconds: nil, rest: 90)
+snapshot.companion = WatchWorkout(choices: [.init(id: template, title: "Push", plan: [target])], haptics: false)
+snapshot.sentAt = now.addingTimeInterval(121)
+receiver.accept(try JSONEncoder().encode(snapshot))
+let id = UUID()
+receiver.send(.start(template: template, workout: id))
+guard let first = receiver.snapshot?.companion?.step else { throw ReceiverFailure.failed("start") }
+receiver.edit(first, weight: 42, reps: 7)
+let restored = TrainingReceiver(outbox: file)
+try verify(restored.edit?.weight == 42 && restored.edit?.reps == 7, "Crown draft restored")
+let log = WatchAction.log(session: id, original: first, weight: 42, reps: 7, unit: "kg")
+restored.send(log)
+restored.send(log)
+guard let deadline = restored.snapshot?.active?.restEnd else { throw ReceiverFailure.failed("deadline") }
+restored.send(.adjust(session: id, deadline: deadline, seconds: 15))
+let recovered = TrainingReceiver(outbox: file)
+try verify(recovered.count == 3 && recovered.queued.map(\.id) == restored.queued.map(\.id), "FIFO persisted once per action")
+try verify(recovered.snapshot?.active?.restEnd == deadline.addingTimeInterval(15), "Adjusted deadline recovered")
+try verify(recovered.snapshot?.companion?.step?.reps == 7 && recovered.snapshot?.active?.sets == 1, "Next set and progress recovered")
+snapshot.sentAt = now.addingTimeInterval(125)
+recovered.accept(try JSONEncoder().encode(snapshot))
+try verify(recovered.snapshot?.active?.id == id && recovered.count == 3, "Stale phone state cannot replace pending work")

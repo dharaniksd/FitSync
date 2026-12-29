@@ -38,8 +38,7 @@ class HealthKitManager: NSObject, ObservableObject {
 
     @MainActor
     func refreshAuthorization() {
-        let allowed = isAvailable &&
-            healthStore.authorizationStatus(for: HKObjectType.workoutType()) == .sharingAuthorized
+        let allowed = HealthOptions.canWrite(available: isAvailable, authorized: healthStore.authorizationStatus(for: HKObjectType.workoutType()) == .sharingAuthorized)
         // @Published invalidates every observing view even when the value is unchanged.
         if isAuthorized != allowed { isAuthorized = allowed }
     }
@@ -76,7 +75,8 @@ class HealthKitManager: NSObject, ObservableObject {
     @MainActor
     func saveWorkout(_ session: WorkoutSession) {
         refreshAuthorization()
-        guard HealthOptions.export, session.isFinished, session.duration > 0,
+        guard session.modelContext != nil, !session.isDeleted,
+              HealthOptions.export, session.isFinished, session.duration > 0,
               session.healthWorkoutID == nil, !session.sessionExercises.isEmpty,
               !inFlight.contains(session.id), isAuthorized else { return }
         guard mirror == nil else {
@@ -90,8 +90,12 @@ class HealthKitManager: NSObject, ObservableObject {
             return
         }
         let start = session.date
-        let end = start.addingTimeInterval(session.duration)
-        let calories = session.estimatedCaloriesBurned
+        guard let end = session.completedAt,
+              let segments = WorkoutIntervals.validated(WorkoutIntervals.read(id), start: start, end: end, active: session.duration) else {
+            syncError = String(localized: "Workout saved locally. Missing timing evidence prevents Health export.")
+            return
+        }
+        let calories = session.measuredKcal
         let config = HealthOptions.category(session).configuration
         let builder = HKWorkoutBuilder(healthStore: healthStore, configuration: config, device: .local())
         inFlight.insert(id)
@@ -100,6 +104,11 @@ class HealthKitManager: NSObject, ObservableObject {
         Task {
             defer { inFlight.remove(id); savingSession = inFlight.first }
             do {
+                let receipt = try WorkoutIntervals.ExportState.load(id)
+                if case let .saved(uuid, source) = receipt {
+                    try self.acknowledge(session, uuid: uuid, source: source)
+                    return
+                }
                 // Only inspect Health workouts when the user enabled the read path.
                 if HealthOptions.enabled("healthImport", default: false) {
                     let limit = session.completedAt ?? end
@@ -110,49 +119,92 @@ class HealthKitManager: NSObject, ObservableObject {
                         $0.sourceRevision.source.bundleIdentifier == Bundle.main.bundleIdentifier &&
                         $0.metadata?[HKMetadataKeyExternalUUID] as? String == id.uuidString
                     }) {
-                        session.healthWorkoutID = prior.uuid
-                        session.healthSource = prior.sourceRevision.source.bundleIdentifier
-                        session.healthPending = false
-                        try session.modelContext?.save()
-                        savedSession = id
-                        UserDefaults.standard.set(Date.now, forKey: "healthLastSync")
+                        try self.acknowledge(session, uuid: prior.uuid, source: prior.sourceRevision.source.bundleIdentifier)
                         return
                     }
-                    if visible.contains(where: { $0.startDate < limit && $0.endDate > start }) {
+                    if receipt == nil && visible.contains(where: { $0.startDate < limit && $0.endDate > start }) {
                         session.healthPending = false
                         try session.modelContext?.save()
                         syncError = String(localized: "Overlapping workout found. Review and link it in Health settings. No new Health workout was written.")
                         return
                     }
                 }
+                guard receipt == nil else {
+                    syncError = String(localized: "Health save unconfirmed. Enable workout review and retry to reconcile the existing activity.")
+                    return
+                }
                 guard HealthOptions.export, session.healthWorkoutID == nil, session.modelContext != nil else { return }
                 try await builder.beginCollection(at: start)
+                var events: [HKWorkoutEvent] = []
+                var cursor = start
+                for segment in segments {
+                    if segment.start > cursor {
+                        events.append(HKWorkoutEvent(type: .pause, dateInterval: DateInterval(start: cursor, duration: 0), metadata: nil))
+                        events.append(HKWorkoutEvent(type: .resume, dateInterval: DateInterval(start: segment.start, duration: 0), metadata: nil))
+                    }
+                    cursor = segment.end
+                }
+                if cursor < end {
+                    events.append(HKWorkoutEvent(type: .pause, dateInterval: DateInterval(start: cursor, duration: 0), metadata: nil))
+                }
+                if !events.isEmpty { try await builder.addWorkoutEvents(events) }
                 var metadata: [String: Any] = [HKMetadataKeyExternalUUID: id.uuidString,
                     HKMetadataKeySyncIdentifier: id.uuidString, HKMetadataKeySyncVersion: 1]
                 if config.locationType != .unknown { metadata[HKMetadataKeyIndoorWorkout] = config.locationType == .indoor }
                 try await builder.addMetadata(metadata)
                 let energy = HKQuantityType(.activeEnergyBurned)
-                if HealthOptions.energy, calories.isFinite, calories > 0,
+                if HealthOptions.energy, let calories, calories.isFinite, calories > 0,
                    healthStore.authorizationStatus(for: energy) == .sharingAuthorized {
                     let sample = HKQuantitySample(type: energy, quantity: HKQuantity(unit: .kilocalorie(), doubleValue: calories),
                         start: start, end: end, metadata: [HKMetadataKeySyncIdentifier: id.uuidString + ".energy", HKMetadataKeySyncVersion: 1])
                     try await builder.addSamples([sample])
                 }
                 try await builder.endCollection(at: end)
-                guard let saved = try await builder.finishWorkout() else { throw CocoaError(.fileWriteUnknown) }
-                session.healthWorkoutID = saved.uuid
-                session.healthSource = saved.sourceRevision.source.bundleIdentifier
-                session.healthPending = false
-                try session.modelContext?.save()
-                UserDefaults.standard.set(Date.now, forKey: "healthLastSync")
-                savedSession = id
+                guard mirror == nil, HealthOptions.export, session.healthWorkoutID == nil,
+                      session.modelContext != nil, !session.isDeleted else {
+                    builder.discardWorkout()
+                    return
+                }
+                // A crash during finish leaves an uncertain export. Never issue a second blind write.
+                try WorkoutIntervals.ExportState.saving.persist(id)
+                let saved: HKWorkout
+                do {
+                    guard let result = try await builder.finishWorkout() else { throw CocoaError(.fileWriteUnknown) }
+                    saved = result
+                } catch {
+                    try? FileManager.default.removeItem(at: WorkoutIntervals.receipt(id))
+                    throw error
+                }
+                let source = saved.sourceRevision.source.bundleIdentifier
+                try WorkoutIntervals.ExportState.saved(saved.uuid, source).persist(id)
+                try self.acknowledge(session, uuid: saved.uuid, source: source)
             } catch {
                 syncError = String(localized: "Workout saved locally. Check Health permissions and retry in Settings.")
             }
         }
     }
 
+    @MainActor private func acknowledge(_ session: WorkoutSession, uuid: UUID, source: String) throws {
+        guard let context = session.modelContext, !session.isDeleted else { throw CocoaError(.fileWriteUnknown) }
+        let oldSource = session.healthSource
+        session.healthWorkoutID = uuid
+        session.healthSource = source
+        session.healthPending = false
+        do { try context.save() } catch {
+            session.healthWorkoutID = nil
+            session.healthSource = oldSource
+            session.healthPending = true
+            throw error
+        }
+        WorkoutIntervals.clear(session.id)
+        UserDefaults.standard.set(Date.now, forKey: "healthLastSync")
+        savedSession = session.id
+    }
+
     @MainActor private var inFlight = Set<UUID>()
+
+    @MainActor
+    func isExporting(_ id: UUID) -> Bool { inFlight.contains(id) }
 
     @MainActor
     func recentWorkouts() async throws -> [HKWorkout] {
@@ -205,6 +257,10 @@ struct WeightDataPoint: Identifiable {
 
 @MainActor
 enum HealthOptions {
+    static func canWrite(available: Bool, authorized: @autoclosure () -> Bool) -> Bool {
+        available && authorized()
+    }
+
     static func enabled(_ key: String, default value: Bool = true) -> Bool {
         UserDefaults.standard.object(forKey: key) as? Bool ?? value
     }
@@ -227,13 +283,14 @@ enum HealthOptions {
 
     static func category(_ session: WorkoutSession) -> WorkoutCategory {
         if let value = session.healthCategory.flatMap(WorkoutCategory.init(rawValue:)) { return value }
+        return category(for: session.sortedExercises.filter { $0.sets.contains(where: \.isLogged) }.compactMap(\.exercise))
+    }
+
+    static func category(for exercises: [Exercise]) -> WorkoutCategory {
         let fallback = WorkoutCategory(rawValue: UserDefaults.standard.string(forKey: "healthFallback") ?? "") ?? .other
         guard enabled("healthMap") else { return fallback }
-        var scores = [WorkoutCategory: Int]()
-        for item in session.sortedExercises {
-            guard let exercise = item.exercise else { continue }
-            let logged = item.sets.filter(\.isLogged)
-            guard !logged.isEmpty else { continue }
+        var activities = Set<WorkoutCategory>()
+        for exercise in exercises {
             let family = BundledLibrary.movements[exercise.id]?.family
             let category: WorkoutCategory
             switch family {
@@ -242,9 +299,10 @@ enum HealthOptions {
             case "conditioning": category = .cardio
             default: category = WorkoutCategory.classify(exercise.name, strength: !exercise.isCardio, fallback: fallback)
             }
-            scores[category, default: 0] += logged.count
+            activities.insert(category)
+            if activities.count > 1 { return .circuit }
         }
-        return WorkoutCategory.allCases.filter { scores[$0] != nil }.max { scores[$0, default: 0] < scores[$1, default: 0] } ?? fallback
+        return activities.first ?? fallback
     }
 
     static func overlaps(_ session: WorkoutSession, start: Date, end: Date) -> Bool {
@@ -274,7 +332,7 @@ enum HealthOptions {
             }
         }
         return matches.first(where: { ($0.configuration.locationType == .indoor) == (indoor == true) })?.rawValue
-            ?? matches.first?.rawValue ?? "Apple Health workout"
+            ?? matches.first?.rawValue ?? "Apple Health workout (\(workout.workoutActivityType.rawValue))"
     }
 
     // Isolate the HealthKit read boundary so review and duplicate checks can run without device permissions.
@@ -306,9 +364,10 @@ enum HealthOptions {
 
     static func attach(_ workout: Activity, to existing: WorkoutSession?, in context: ModelContext) throws {
         let sessions = try context.fetch(FetchDescriptor<WorkoutSession>())
-        guard workout.duration.isFinite, workout.duration > 0, workout.startDate < workout.endDate, workout.endDate <= Date.now,
+        let externalID = workout.external.flatMap(UUID.init(uuidString:))
+        guard workout.duration.isFinite, workout.duration > 0, workout.duration <= workout.endDate.timeIntervalSince(workout.startDate) + 1, workout.startDate < workout.endDate, workout.endDate <= Date.now,
               [workout.energy, workout.distance, workout.heartRate].compactMap({ $0 }).allSatisfy({ $0.isFinite && $0 >= 0 }),
-              !sessions.contains(where: { $0.healthWorkoutID == workout.uuid || $0.id == workout.uuid || $0.id.uuidString == workout.external }),
+              !sessions.contains(where: { $0.healthWorkoutID == workout.uuid || $0.id == workout.uuid || $0.id == externalID }),
               (workout.standalone || workout.source != Bundle.main.bundleIdentifier) else {
             throw ExchangeError("Already imported, exported or unavailable.")
         }
@@ -375,7 +434,7 @@ struct HealthPreferences: View {
                 }
                 Button("Review Health permissions") { Task { await health.connect() } }
                     .disabled(health.isRequestingAccess)
-                Text("Allow access in Health → Profile → Apps and Services → FitSync. Empty results do not indicate permission status. Phone calorie exports are estimates.")
+                Text("Allow access in Health → Profile → Apps and Services → FitSync. Empty results do not indicate permission status. Only available measured active energy is exported.")
                 if importing {
                     Button("Import or Link Workouts") { reviewing = true }
                         .disabled(health.isRequestingAccess)

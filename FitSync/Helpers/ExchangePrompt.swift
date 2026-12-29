@@ -13,6 +13,9 @@ struct TrainingReport: Codable {
         let reps: Int
         let weight: Double
         let seconds: Int
+        var side: String?
+        var distanceMeters: Int?
+        var tracking: ExerciseTracking?
     }
     struct Record: Codable {
         let exercise: String
@@ -23,6 +26,9 @@ struct TrainingReport: Codable {
     let from: Date
     let untilExclusive: Date
     var workouts: [Workout]?
+    var completedWorkouts: Int?
+    var cardioMeters: Double?
+    var cardioSeconds: Double?
     var trainingDays: Int?
     var volume: Double?
     var setsByMuscle: [String: Int]?
@@ -68,7 +74,7 @@ struct ExchangePreferences {
             goal = profile.goal
             level = profile.experience
             minutes = profile.sessionMinutes
-            location = profile.location?.rawValue ?? ""
+            // Location is opt-in for each prompt.
             equipment = profile.equipment.map(\.rawValue).sorted().joined(separator: ", ")
             limitations = profile.limitations
         }
@@ -84,7 +90,7 @@ struct ExchangePreferences {
         var report = TrainingReport(from: from, untilExclusive: until)
         if library || current {
             let catalog = FitExchange.Catalog(try context.fetch(FetchDescriptor<Exercise>()))
-            if library { report.library = catalog.library.map { .init(id: $0.id, name: $0.name) } }
+            if library { report.library = catalog.library.map { catalog.reference($0) } }
             if current {
                 guard let active = try context.fetch(FetchDescriptor<WorkoutPlan>()).first(where: \.isActive) else {
                     throw ExchangeError("No active plan. Turn off Current plan or activate one first.")
@@ -104,17 +110,27 @@ struct ExchangePreferences {
             }
         }
         func weight(_ kg: Double) -> Double { (WeightUnit.kg.convert(kg, to: units) * 1000).rounded() / 1000 }
-        if records {
-            report.records = try context.fetch(FetchDescriptor<PersonalRecord>()).filter {
-                $0.achievedDate >= from && $0.achievedDate < until
-            }.map { .init(exercise: $0.exerciseName, weight: weight($0.maxWeight), reps: $0.maxReps, date: $0.achievedDate) }
-        }
-        if history || summary {
+        if history || summary || records {
             let sessions = try context.fetch(FetchDescriptor<WorkoutSession>(
                 predicate: #Predicate { $0.isFinished && $0.date >= from && $0.date < until },
                 sortBy: [SortDescriptor(\.date)]))
-            var volume = 0.0
-            var groups = [String: Int]()
+            if records {
+                // Export actual paired performances, never combine independent maxima.
+                let entries = sessions.flatMap { session in
+                    session.sessionExercises.compactMap { item -> (UUID, TrainingReport.Record)? in
+                        guard let exercise = item.exercise, item.tracking.volume,
+                              let best = item.measuredSets.filter({ $0.weight > 0 }).max(by: {
+                                  ($0.weight, $0.totalRepetitions) < ($1.weight, $1.totalRepetitions)
+                              }) else { return nil }
+                        return (exercise.id, .init(exercise: exercise.name, weight: weight(best.weight),
+                                                   reps: best.totalRepetitions, date: session.date))
+                    }
+                }
+                report.records = Dictionary(grouping: entries, by: { $0.0 }).values.compactMap {
+                    $0.map(\.1).max { ($0.weight, $0.reps) < ($1.weight, $1.reps) }
+                }.sorted { $0.date < $1.date }
+            }
+
             var days = [UUID: PlanDay]()
             if history && details {
                 for day in try context.fetch(FetchDescriptor<PlanDay>()) { days[day.id] = day }
@@ -130,20 +146,27 @@ struct ExchangePreferences {
                         workout.substitutions = exercises.compactMap { $0.exercise?.name }.filter { !planned.contains($0) }
                     }
                 }
-                for row in exercises {
-                    for set in row.sortedSets where set.isLogged {
-                        groups[row.exercise?.primaryMuscle ?? "Unknown", default: 0] += 1
-                        volume += set.weight * Double(set.reps)
+                for row in exercises where history && details {
+                    for set in row.measuredSets.sorted(by: { $0.setNumber < $1.setNumber }) {
                         workout.sets?.append(.init(exercise: row.exercise?.name ?? "Unknown", reps: set.reps,
-                                                   weight: weight(set.weight), seconds: set.durationSeconds))
+                                                   weight: weight(set.weight), seconds: set.durationSeconds,
+                                                   side: set.side == 0 ? nil : ["", "left", "right", "both"][set.side],
+                                                   distanceMeters: set.distanceMeters, tracking: row.tracking))
                     }
                 }
                 report.workouts?.append(workout)
             }
             if summary {
-                report.volume = weight(volume)
+                let rows = MovementResult.history(sessions)
+                let meters = rows.reduce(0.0) { $0 + $1.meters }
+                let seconds = rows.reduce(0.0) { $0 + $1.seconds }
+                report.completedWorkouts = sessions.count
+                report.cardioMeters = meters > 0 ? meters : nil
+                report.cardioSeconds = seconds > 0 ? seconds : nil
+                let volume = rows.reduce(0.0) { $0 + $1.volume }
+                report.volume = volume > 0 ? weight(volume) : nil
                 report.trainingDays = Set(sessions.map { calendar.startOfDay(for: $0.date) }).count
-                report.setsByMuscle = groups
+                report.setsByMuscle = MuscleExposure.groups(rows, includeSecondary: false).mapValues(\.primary)
             }
         }
         return FitExchange(type: .progress, createdAt: .now, units: units, payload: .init(progress: report))
@@ -158,7 +181,7 @@ struct ExchangePreferences {
         Goal \(goal.rawValue), level \(level.rawValue), \(days) days/week, \(minutes) min/session, \(duration.rawValue), \(units.rawValue).
         Location \(location), equipment \(equipment), split \(split), target muscles \(muscles), exclude \(excluded), prefer \(preferred), progression \(progression).
         \(report)
-        Return ONLY valid JSON, no Markdown or commentary. Use precisely this FitSync v1 shape. Never invent IDs or fields. Use exact supplied library names when available, otherwise use descriptive names without IDs.
+        Return ONLY valid JSON, no Markdown or commentary. Use precisely this FitSync v1 shape. Never invent IDs or fields. Reuse canonical UUIDs exactly. Do not merge equipment variations. Records describe period-best external loads with the corresponding reps. Summary volume excludes assistance and warm-ups. Respect supplied tracking.required, tracking.optional and measurementUnits. Side means values per side. Assistance reduces load. Never prescribe distance or level for mobility or stretching. Use exact supplied library names when available, otherwise use descriptive names without IDs.
         {"format":"FitSync","version":1,"type":"plans","units":"\(units.rawValue)","payload":{"plans":[{"title":"Foundation","description":"Review before training","goal":"\(goal.rawValue)","level":"\(level.rawValue)","duration":"\(duration.rawValue)","weeks":[{"focus":"Technique","days":[{"weekday":2,"label":"Upper","items":[{"exercise":{"name":"Bench Press"},"sets":3,"reps":"8-10","restSeconds":90}]}]}]}]}}
         Keep goal, level, duration and units exactly as shown. Supply one repeating week or \(duration.totalWeeks) ordered weeks. Each week uses unique weekdays 1 Sunday through 7 Saturday. Omit rest days or use empty items. Exercise may include id (supplied UUID only), muscle, equipment and type (strength or cardio). Use positive integer sets up to 100, reps as a string (1–1000, ascending range or timed e.g. "30 sec"), integer restSeconds 0–7200. Optional item weight is nonnegative in \(units.rawValue) with at most 3 decimals, notes is a string. No nulls.
         """

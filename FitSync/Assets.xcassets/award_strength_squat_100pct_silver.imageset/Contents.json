@@ -1,0 +1,15 @@
+{
+  "images": [
+    {
+      "filename": "award_strength_squat_100pct_silver.png",
+      "idiom": "universal"
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  },
+  "properties": {
+    "template-rendering-intent": "original"
+  }
+}

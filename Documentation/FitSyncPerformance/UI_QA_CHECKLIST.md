@@ -1,5 +1,13 @@
 # UI verification
 
+## Permanent simulator safeguard
+
+Before every automated application or UI test run, including retries and Watch tests, inspect the available Xcode destinations for the intended scheme. Select the intended simulator explicitly by its unique destination identifier (UDID). Never rely on the previous Xcode selection or a display name alone.
+
+Verify that the selected identifier matches the intended simulator, the platform is iOS Simulator or watchOS Simulator, and the target is neither a physical iPhone nor a physical Apple Watch. For a paired run, verify both endpoints. Record the scheme, simulator identifier and runtime with the results. If a tool cannot select and verify the identifier, use an identifier-capable test runner or stop and report the blocker.
+
+If the intended simulator is missing, unavailable or ambiguous, stop and report the blocker. Never fall back to a physical device. Physical execution requires explicit owner approval for that run.
+
 ## Phase 1 evidence
 
 - [x] Build the FitSync scheme in Xcode after final source changes.
@@ -139,3 +147,13 @@ Use a designated test profile and paired devices. Record only OS versions, outco
 - [ ] Start Watch-only activity offline, verify live sensors against Health, pause and recover. Reconnect with mirroring and metric sharing on and off. Check elapsed time, pace, save, failed-save retry and import. Compare Health and Fitness workout totals, calories and eligible rings.
 - [ ] Start an Apple Workout first. Verify conflict handling, ignore, standalone import and confirmed link for an overlap. Repeat with a second source and ambiguous candidates. Retry export after interruption and verify no duplicate workouts or energy samples.
 - [ ] Verify VoiceOver, Dynamic Type, Crown editing, contrast, light and dark modes and long names on small and large Watches. Profile battery, message count and memory during an extended workout. Check that no health values enter production logs.
+
+## Active Workout V2
+
+- [x] Run FitSyncExchangeUITests/testWorkoutSetCards() with the isolated in-memory fixture. Complete, open and save the editor, then undo.
+- [x] Inspect simulator screenshot and hierarchy. Confirm green check, one current set, neutral upcoming card and 44 pt Edit and Undo controls.
+- [ ] Check template and plan targets, matching history, lb conversion, zero load, time, distance and effort. Edit values and check final volume, records and awards.
+- [ ] Add and delete through zero sets. Skip and restore a partially completed exercise. Verify progress and Add Set visibility with keyboard and rest controls.
+- [ ] Check light and dark themes, VoiceOver, AX3, landscape, Reduce Motion and scrolling. Disable automatic rest, then enable it and relaunch during a paused rest.
+- [ ] Pair a Watch, log simultaneously, disconnect, undo and reconnect. Confirm one Health workout with the correct owner and no duplicate energy or awards.
+- [x] 2026-12-27 · Xcode simulator build passed including the embedded Watch app. HealthLoggingCheck, WatchBridgeCheck and WorkoutCheck passed in disposable stores. Coverage includes selection and skip counts, protected values, replay rejection, measured sets, reconnection, rest recovery, logged-only history, weight records and single attendance. Health checks used synthetic activities.

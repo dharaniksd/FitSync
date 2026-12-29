@@ -128,8 +128,11 @@ struct GoalsAndAchievementsView: View {
                     guard let move = row.exercise, !row.isSkipped else { return false }
                     return move.isUserCreated ? move.name == goal.exerciseName : ExerciseRegistry.key(move.name) == key
                 }
-                let sets = movements.flatMap(\.sets).filter(\.isLogged)
-                newValue = goal.goalType == .exerciseWeight ? (sets.map(\.weight).max() ?? 0) : Double(sets.map(\.reps).max() ?? 0)
+                // Legacy goals store names only. Avoid merging ambiguous variations.
+                guard Set(movements.compactMap { $0.exercise?.id }).count <= 1 else { continue }
+                let sets = movements.filter { goal.goalType == .exerciseWeight ? $0.tracking.volume : $0.tracking.supports("reps") }
+                    .flatMap(\.measuredSets)
+                newValue = goal.goalType == .exerciseWeight ? (sets.map(\.weight).max() ?? 0) : Double(sets.map(\.totalRepetitions).max() ?? 0)
             case .streak:
                 let cal = Calendar.current
                 var streak = 0

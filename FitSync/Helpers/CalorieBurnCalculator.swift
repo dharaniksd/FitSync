@@ -93,11 +93,10 @@ struct CalorieBurnCalculator {
         for se in session.sessionExercises {
             let name  = se.exercise?.name ?? ""
             let metV  = met(for: name)
-            let isCardio = se.exercise?.isCardio ?? false
+            let rules = se.tracking
 
             for set in se.sets {
-                if isCardio {
-                    // Cardio: use actual duration in set
+                if rules.duration && set.durationSeconds > 0 {
                     let durationHours = Double(set.durationSeconds) / 3600.0
                     total += metV * bodyweightKg * durationHours
                 } else {
@@ -105,7 +104,7 @@ struct CalorieBurnCalculator {
                     let reps = set.reps
                     guard reps > 0 else { continue }
                     let activeHours = Double(reps) * 3.0 / 3600.0
-                    let liftedKg = set.weight // SetEntry uses kg in both display modes.
+                    let liftedKg = rules.volume ? set.weight : 0 // SetEntry uses kg in both display modes.
                     // Load bonus: heavier relative to bodyweight = more kcal
                     let loadFactor  = liftedKg > 0 ? min(1.0 + (liftedKg / bodyweightKg) * 0.15, 2.5) : 1.0
                     total += metV * bodyweightKg * activeHours * loadFactor

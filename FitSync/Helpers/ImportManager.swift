@@ -81,16 +81,45 @@ final class ImportManager: ObservableObject {
     private init() {}
 
     // Import a remote JSON plan by URL. The JSON must match the RemotePlan structure.
-    func importPlan(from urlString: String, into context: ModelContext) async -> Result<Void, ImportError> {
-        guard let url = URL(string: urlString) else { return .failure(.invalidURL) }
+    private final class DirectDownload: NSObject, URLSessionTaskDelegate {
+        nonisolated func urlSession(_ session: URLSession, task: URLSessionTask,
+                                    willPerformHTTPRedirection response: HTTPURLResponse,
+                                    newRequest request: URLRequest,
+                                    completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
+            completionHandler(nil)
+        }
+    }
+
+    func preview(from urlString: String) async -> Result<RemotePlan, ImportError> {
+        guard let url = URL(string: urlString), url.scheme?.lowercased() == "https", url.host != nil,
+              url.user == nil, url.password == nil else { return .failure(.invalidURL) }
 
         do {
-            let (data, _) = try await URLSession.shared.data(from: url)
+            let session = URLSession(configuration: .ephemeral, delegate: DirectDownload(), delegateQueue: nil)
+            defer { session.invalidateAndCancel() }
+            let (bytes, response) = try await session.bytes(from: url)
+            guard let http = response as? HTTPURLResponse, http.statusCode == 200,
+                  response.expectedContentLength <= FitExchange.Limits.bytes else { throw URLError(.badServerResponse) }
+            var data = Data()
+            for try await byte in bytes {
+                if data.count >= FitExchange.Limits.bytes { throw URLError(.dataLengthExceedsMaximum) }
+                data.append(byte)
+            }
+            try Task.checkCancellation()
             guard !data.isEmpty else { return .failure(.missingData) }
-            let decoder = JSONDecoder()
-            let plan = try decoder.decode(RemotePlan.self, from: data)
-            try await insert(plan: plan, into: context)
-            return .success(())
+            guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  Set(object.keys).isSubset(of: ["title", "notes", "exercises"]),
+                  let entries = object["exercises"] as? [[String: Any]],
+                  entries.allSatisfy({ Set($0.keys).isSubset(of: ["name", "primaryMuscle", "equipment", "instructions",
+                                                                 "defaultSets", "defaultReps", "durationSeconds", "restSeconds"]) }) else {
+                throw CocoaError(.fileReadCorruptFile)
+            }
+            let plan = try JSONDecoder().decode(RemotePlan.self, from: data)
+            guard (1...100).contains(plan.exercises.count), (1...160).contains(plan.title.count),
+                  plan.exercises.allSatisfy({ (1...160).contains($0.name.count) }) else {
+                throw CocoaError(.fileReadCorruptFile)
+            }
+            return .success(plan)
         } catch let e as DecodingError {
             return .failure(.decoding(e))
         } catch {
@@ -115,7 +144,7 @@ final class ImportManager: ObservableObject {
             let context = ModelContext(context.container)
             context.autosaveEnabled = false
             let templates = try context.fetch(FetchDescriptor<WorkoutTemplate>())
-            guard !plan.exercises.isEmpty, !ExerciseRegistry.normalize(plan.title).isEmpty,
+            guard (1...100).contains(plan.exercises.count), !ExerciseRegistry.normalize(plan.title).isEmpty,
                   !templates.contains(where: { ExerciseRegistry.normalize($0.title) == ExerciseRegistry.normalize(plan.title) }) else {
                 throw CocoaError(.fileReadCorruptFile)
             }
@@ -143,7 +172,8 @@ final class ImportManager: ObservableObject {
                     context.insert(exercise)
                 }
 
-                guard (1...43200).contains(re.durationSeconds ?? 1), (0...7200).contains(re.restSeconds ?? 0),
+                guard exercise.tracking.timed == (re.durationSeconds != nil),
+                      (1...43200).contains(re.durationSeconds ?? 1), (0...7200).contains(re.restSeconds ?? 0),
                       re.durationSeconds == nil || re.defaultReps == nil else { throw CocoaError(.fileReadCorruptFile) }
                 let item = TemplateItem(order: index, defaultSets: re.defaultSets ?? 3, defaultReps: re.durationSeconds == nil ? re.defaultReps ?? 10 : 0)
                 item.targetSeconds = re.durationSeconds

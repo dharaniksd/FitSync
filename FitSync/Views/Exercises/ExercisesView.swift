@@ -6,15 +6,61 @@ struct ExerciseFilter {
     var muscle: String?
     var equipment: String?
 
+    var secondary: String?
+    var category: String?
+    var level: Int?
+    var custom = false
+    var favorite = false
+    var recent = false
+    var assisted = false
+    var bodyweight = false
+    var location: String?
+
+    var active: Bool {
+        muscle != nil || equipment != nil || secondary != nil || category != nil || level != nil ||
+        custom || favorite || recent || assisted || bodyweight || location != nil
+    }
+
     func matches(_ exercise: Exercise) -> Bool {
-        guard muscle == nil || muscle == exercise.primaryMuscle,
-              equipment == nil || equipment == exercise.equipment else { return false }
-        guard exercise.redirectID == nil else { return false }
-        if !query.isEmpty && ExerciseRegistry.key(query) == ExerciseRegistry.key(exercise.name) { return true }
-        let fields = [exercise.name, exercise.primaryMuscle, exercise.equipment]
-        return query.split(whereSeparator: \.isWhitespace).allSatisfy { word in
-            fields.contains { $0.localizedStandardContains(String(word)) }
+        guard exercise.redirectID == nil, !custom || exercise.isUserCreated,
+              muscle == nil || muscle == exercise.primaryMuscle,
+              equipment == nil || equipment == exercise.equipment,
+              !bodyweight || ExerciseRegistry.equipmentKey(exercise.equipment) == "bodyweight"
+        else { return false }
+        let movement = BundledLibrary.movements[exercise.id]
+        if let location {
+            // Apply the bundled program location exclusions only to known catalogue gear.
+            guard !exercise.isUserCreated, !exercise.equipment.isEmpty,
+                  !["Walking", "Brisk Walking", "Running", "Jogging", "Hill Running"].contains(exercise.name)
+            else { return false }
+            if location == "Home" {
+                guard let gear = movement?.gear ?? (exercise.equipment == "Bodyweight" ? ["Bodyweight"] : nil),
+                      Set(gear).isDisjoint(with: ["Machines", "Cables"]) else { return false }
+            } else if movement == nil && !["Bodyweight", "Barbell", "Dumbbell", "Machine", "Cable"].contains(exercise.equipment) {
+                return false
+            }
         }
+        if let secondary, movement?.secondary.contains(secondary) != true { return false }
+        if let level, movement?.level != level { return false }
+        if let category, exercise.tracking.category != category { return false }
+        if assisted && !exercise.tracking.supports("assistance") { return false }
+        if query.isEmpty { return true }
+        let tracking = exercise.tracking
+        let fields = [exercise.primaryMuscle, exercise.equipment, exercise.familyID, tracking.category]
+            + (movement?.secondary ?? []) + tracking.required + tracking.optional
+        return ExerciseRegistry.matchesSearch(query, name: exercise.name, fields: fields, custom: exercise.isUserCreated)
+    }
+
+    func results(_ exercises: [Exercise], favorites: Set<UUID>, dates: [UUID: Date]) -> [Exercise] {
+        let rows = exercises.filter {
+            (!favorite || favorites.contains($0.id)) && (!recent || dates[$0.id] != nil) && matches($0)
+        }
+        if recent {
+            return rows.sorted { dates[$0.id, default: .distantPast] > dates[$1.id, default: .distantPast] }
+        }
+        guard !query.isEmpty else { return rows }
+        let key = ExerciseRegistry.key(query)
+        return rows.sorted { ExerciseRegistry.key($0.name) == key && ExerciseRegistry.key($1.name) != key }
     }
 
     static func options(_ values: [String]) -> [String] {
@@ -23,7 +69,24 @@ struct ExerciseFilter {
     }
 }
 
+struct ExercisePreferences: DynamicProperty {
+    @AppStorage("exercise.favoriteIDs") private var storage = ""
+
+    var ids: Set<UUID> {
+        Set(storage.split(separator: ",").compactMap { UUID(uuidString: String($0)) })
+    }
+
+    func toggle(_ id: UUID) {
+        var updated = ids
+        if !updated.insert(id).inserted { updated.remove(id) }
+        storage = updated.map(\.uuidString).sorted().joined(separator: ",")
+    }
+}
+
 struct ExerciseFilters: View {
+    @Environment(\.modelContext) private var context
+    @Binding var dates: [UUID: Date]
+    @State private var failed = false
     let exercises: [Exercise]
     @Binding var filter: ExerciseFilter
     @Environment(\.dynamicTypeSize) private var size
@@ -32,10 +95,50 @@ struct ExerciseFilters: View {
         let layout = size.isAccessibilitySize || filter.muscle != nil || filter.equipment != nil
             ? AnyLayout(VStackLayout(spacing: Performance.Space.xs))
             : AnyLayout(HStackLayout(spacing: Performance.Space.xs))
-        layout {
-            ExerciseFilterButton(title: "Muscle", symbol: "figure.strengthtraining.traditional",
+        VStack {
+            layout {
+                ExerciseFilterButton(title: "Muscle", symbol: "figure.strengthtraining.traditional",
                                  values: exercises.map(\.primaryMuscle), selection: $filter.muscle)
-            ExerciseFilterButton(title: "Equipment", symbol: "dumbbell", values: exercises.map(\.equipment), selection: $filter.equipment)
+                ExerciseFilterButton(title: "Equipment", symbol: "dumbbell", values: exercises.map(\.equipment), selection: $filter.equipment)
+            }
+            DisclosureGroup(filter.active ? "More filters · Active" : "More filters") {
+                ExerciseFilterButton(title: "Secondary muscle", symbol: "figure",
+                    values: exercises.flatMap { BundledLibrary.movements[$0.id]?.secondary ?? [] },
+                    selection: $filter.secondary)
+                ExerciseFilterButton(title: "Classification", symbol: "list.bullet",
+                    values: exercises.map { $0.tracking.category }, selection: $filter.category)
+                Picker("Difficulty", selection: $filter.level) {
+                    Text("All levels").tag(nil as Int?)
+                    ForEach(1...3, id: \.self) { Text("Level \($0)").tag(Optional($0)) }
+                }
+                Picker("Workout setting", selection: $filter.location) {
+                    Text("Any setting").tag(nil as String?)
+                    Text("Home").tag(Optional("Home"))
+                    Text("Gym").tag(Optional("Gym"))
+                }
+                Toggle("Bodyweight only", isOn: $filter.bodyweight)
+                Toggle("Assisted strength", isOn: $filter.assisted)
+                Toggle("Custom exercises", isOn: $filter.custom)
+                Toggle("Favorites", isOn: $filter.favorite)
+                Toggle("Recently used", isOn: $filter.recent)
+                if failed { Text("Couldn’t load recent exercises.") }
+                Button("Reset filters") { filter = ExerciseFilter() }
+            }
+        }
+        .task(id: filter.recent) {
+            guard filter.recent else { return }
+            do {
+                let logged = FetchDescriptor<SetEntry>(predicate: #Predicate { $0.isLogged },
+                    sortBy: [SortDescriptor(\.completedAt, order: .reverse)])
+                var latest: [UUID: Date] = [:]
+                try context.enumerate(logged) { entry in
+                    if let id = entry.sessionExercise?.exercise?.id, latest[id] == nil {
+                        latest[id] = entry.completedAt
+                    }
+                }
+                dates = latest
+                failed = false
+            } catch { failed = true }
         }
     }
 
@@ -146,14 +249,17 @@ struct ExercisesView: View {
     @State private var filter = ExerciseFilter()
     @State private var showingAddExercise = false
     @State private var pendingDelete: UUID?
-    @State private var deleteFailed = false
+    @State private var deletionError: String?
     @State private var shareItems: [Any] = []
     @State private var showingShare = false
     @State private var showingImport = false
 
-    private var filtered: [Exercise] { exercises.filter(filter.matches) }
+    private var preferences = ExercisePreferences()
+    @State private var dates: [UUID: Date] = [:]
+    private var filtered: [Exercise] { filter.results(exercises, favorites: preferences.ids, dates: dates) }
 
-    private var grouped: [(key: String, exercises: [Exercise])] {
+    private func grouped(_ filtered: [Exercise]) -> [(key: String, exercises: [Exercise])] {
+        if filter.recent || !filter.query.isEmpty { return [(String(localized: "Results"), filtered)] }
         var groups: [String: [Exercise]] = [:]
         for ex in filtered {
             let key = ex.primaryMuscle.isEmpty ? "Other" : ex.primaryMuscle
@@ -165,15 +271,16 @@ struct ExercisesView: View {
 
     var body: some View {
         Group {
+            let filtered = self.filtered
             List {
                 VStack(alignment: .leading, spacing: Performance.Space.sm) {
                     PerformanceSearchField(label: "Search exercises", query: $filter.query)
-                    ExerciseFilters(exercises: exercises, filter: $filter)
+                    ExerciseFilters(dates: $dates, exercises: exercises, filter: $filter)
                     let custom = exercises.filter(\.isUserCreated).count
                     let cardio = exercises.filter(\.isCardio).count
                     Text("\(filtered.count) of \(exercises.count) · \(custom) custom · \(cardio) cardio")
                         .font(.footnote).foregroundStyle(Performance.Ink.secondary)
-                    if !filter.query.isEmpty || filter.muscle != nil || filter.equipment != nil {
+                    if !filter.query.isEmpty || filter.active {
                         Button {
                             filter = ExerciseFilter()
                         } label: {
@@ -195,7 +302,7 @@ struct ExercisesView: View {
                     ContentUnavailableView("No matches", systemImage: "magnifyingglass",
                                            description: Text("Try another name, muscle or equipment filter."))
                 }
-                ForEach(grouped, id: \.key) { section in
+                ForEach(grouped(filtered), id: \.key) { section in
                     Section {
                         ForEach(section.exercises) { exercise in
                             NavigationLink(value: exercise) {
@@ -208,6 +315,7 @@ struct ExercisesView: View {
                                 }
                             }
                             .contextMenu {
+                                FavoriteExerciseButton(id: exercise.id)
                                 if exercise.isUserCreated {
                                     Button("Delete", systemImage: "trash", role: .destructive) { pendingDelete = exercise.id }
                                 }
@@ -226,14 +334,16 @@ struct ExercisesView: View {
                 Button("Delete", role: .destructive) {
                     guard let exercise = exercises.first(where: { $0.id == id && $0.isUserCreated }) else { return }
                     do {
-                        try LibraryWrite.save(in: context) { context.delete(exercise) }
+                        try ExerciseRegistry.removeCustom(exercise, in: context)
                     } catch {
-                        deleteFailed = true
+                        deletionError = error.localizedDescription
                     }
                 }
                 Button("Cancel", role: .cancel) {}
             }
-            .alert("Couldn’t delete exercise", isPresented: $deleteFailed) { Button("OK", role: .cancel) {} }
+            .alert("Couldn’t delete exercise", isPresented: Binding(
+                get: { deletionError != nil }, set: { if !$0 { deletionError = nil } }
+            )) { Button("OK", role: .cancel) {} } message: { Text(deletionError ?? "") }
             .navigationTitle("Exercises")
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: Exercise.self) { exercise in
@@ -298,7 +408,7 @@ struct ExerciseArtwork: View {
             } else if let first = exercise.bestThumbnailMedia {
                 ExerciseThumbnailView(media: first, size: size)
             } else {
-                ExerciseAnimationView(exercise: exercise, size: size)
+                Image(systemName: exercise.exerciseType.systemImage).font(.title2)
             }
         }
         .frame(width: size, height: size)
@@ -407,3 +517,34 @@ struct ExerciseThumbnailView: View {
             .background(Color(.secondarySystemFill))
     }
 }
+
+struct FavoriteExerciseButton: View {
+    let id: UUID
+    private var preferences = ExercisePreferences()
+
+    var body: some View {
+        let selected = preferences.ids.contains(id)
+        Button {
+            preferences.toggle(id)
+        } label: {
+            Label(selected ? "Remove from favorites" : "Add to favorites", systemImage: selected ? "star.fill" : "star")
+        }
+    }
+}
+
+#if DEBUG
+struct LibraryFixture: View {
+    @Environment(\.modelContext) private var context
+
+    var body: some View {
+        ExercisesView()
+            .task {
+                guard (try? context.fetchCount(FetchDescriptor<Exercise>())) == 0 else { return }
+                context.insert(Exercise(name: "Bench Press", primaryMuscle: "Chest", equipment: "Barbell"))
+                context.insert(Exercise(name: "High Plank", primaryMuscle: "Core"))
+                context.insert(Exercise(name: "Long custom exercise without a demonstration", isUserCreated: true))
+                try? context.save()
+            }
+    }
+}
+#endif

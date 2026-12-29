@@ -13,6 +13,7 @@ struct AddEditExerciseView: View {
     @State private var loaded = false
     @State private var duplicate: Exercise?
     @State private var saveFailed = false
+    @State private var trackingConflict = false
     @State private var name = ""
     @State private var primaryMuscle = ""
     @State private var equipment = ""
@@ -31,7 +32,7 @@ struct AddEditExerciseView: View {
     private var isValid: Bool { Self.validName(name) }
 
     static func validName(_ name: String) -> Bool {
-        !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        !ExerciseRegistry.key(name).isEmpty && name.count <= 160
     }
 
     var body: some View {
@@ -40,7 +41,10 @@ struct AddEditExerciseView: View {
                 // MARK: Basic info
                 Section("Exercise Info") {
                     TextField("Exercise name", text: $name, axis: .vertical)
-                        .performanceInput("Name", error: !name.isEmpty && !isValid ? Text("Enter an exercise name.") : nil)
+                        .performanceInput("Name", error: !name.isEmpty && !isValid ? Text("Use a name with letters or numbers, up to 160 characters.") : nil)
+                    if let exercise, ExerciseType(rawValue: exercise.exerciseTypeRaw) == nil {
+                        Text("Unknown legacy tracking. Review the exercise type before changing it.")
+                    }
                     Picker("Type", selection: $exerciseType) {
                         ForEach(ExerciseType.allCases, id: \.self) { type in
                             Label(type.displayName, systemImage: type.systemImage)
@@ -48,6 +52,11 @@ struct AddEditExerciseView: View {
                         }
                     }
                     .performanceSegments()
+                    if exerciseType == .strength {
+                        Text("Track reps with optional external weight.").font(.footnote)
+                    } else {
+                        Text("Track duration with optional distance and effort.").font(.footnote)
+                    }
                     ExerciseAttributePicker(
                         title: exerciseType == .strength ? "Primary muscle" : "Category",
                         symbol: exerciseType.systemImage, value: $primaryMuscle,
@@ -115,10 +124,10 @@ struct AddEditExerciseView: View {
             }
             .alert("A similar exercise exists", isPresented: Binding(get: { duplicate != nil }, set: { if !$0 { duplicate = nil } })) {
                 Button("Use Existing") { dismiss() }
-                Button("Keep Separate") { save(allowDuplicate: true) }
+                Button("Rename Variation") { duplicate = nil }
                 Button("Cancel", role: .cancel) {}
             } message: {
-                if let duplicate { Text("\(duplicate.name) · \(duplicate.equipment). Use the existing entry or keep a separate variation.") }
+                if let duplicate { Text("\(duplicate.name) · \(duplicate.equipment). Use the existing entry or add a distinguishing detail to the variation name.") }
             }
             .alert("Add Image URL", isPresented: $showingAddImage) {
                 TextField("https://example.com/image.jpg", text: $newRemoteImageURL)
@@ -137,7 +146,8 @@ struct AddEditExerciseView: View {
                 TextField("https://youtube.com/watch?v=...", text: $newVideoURL)
                 Button("Add") {
                     let input = newVideoURL.trimmingCharacters(in: .whitespacesAndNewlines)
-                    if let videoId = YouTubeHelper.extractVideoId(from: input) {
+                    if let videoId = YouTubeHelper.extractVideoId(from: input),
+                       !mediaItems.contains(where: { $0.type == .youtubeVideo && $0.value == videoId }) {
                         mediaItems.append(MediaDraft(type: .youtubeVideo, value: videoId))
                     }
                     newVideoURL = ""
@@ -145,6 +155,11 @@ struct AddEditExerciseView: View {
                 Button("Cancel", role: .cancel) { newVideoURL = "" }
             } message: {
                 Text("Paste a YouTube URL or video ID.")
+            }
+            .alert("Keep the original tracking type", isPresented: $trackingConflict) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("This exercise has workout history. Create a distinctly named variation to track different measurements.")
             }
             .alert("Couldn’t save exercise. Try again.", isPresented: $saveFailed) {
                 Button("OK", role: .cancel) {}
@@ -186,17 +201,25 @@ struct AddEditExerciseView: View {
 
     // MARK: – Save
 
-    private func save(allowDuplicate: Bool = false) {
-        if !allowDuplicate, exercise?.name != name,
+    private func save() {
+        if exercise?.name != name,
            let match = library.first(where: { $0.id != exercise?.id && $0.redirectID == nil && ExerciseRegistry.key($0.name) == ExerciseRegistry.key(name) }) {
             duplicate = match
             return
         }
         let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedName.isEmpty else { return }
+        guard !ExerciseRegistry.key(trimmedName).isEmpty, trimmedName.count <= 160 else { return }
 
         var removedPhotos: [String] = []
         do {
+            if let exercise, exercise.exerciseType != exerciseType {
+                let id = exercise.id
+                let links = FetchDescriptor<SessionExercise>(predicate: #Predicate { $0.exercise?.id == id })
+                if try context.fetchCount(links) > 0 {
+                    trackingConflict = true
+                    return
+                }
+            }
             try LibraryWrite.save(in: context) {
                 applyChanges(trimmedName: trimmedName, removedPhotos: &removedPhotos)
             }
@@ -217,7 +240,7 @@ struct AddEditExerciseView: View {
             if ex.primaryMuscle != primaryMuscle { ex.primaryMuscle = primaryMuscle }
             if ex.equipment != equipment { ex.equipment = equipment }
             ex.instructions = instructions.trimmingCharacters(in: .whitespaces)
-            ex.exerciseType = exerciseType
+            if ex.exerciseType != exerciseType { ex.exerciseType = exerciseType }
 
             // Remove old media that was deleted
             let keepIds = Set(mediaItems.compactMap { $0.originalId })

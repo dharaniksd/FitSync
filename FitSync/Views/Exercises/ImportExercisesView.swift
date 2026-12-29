@@ -96,6 +96,8 @@ struct ImportExercisesView: View {
         var primaryMuscle: String?
         var equipment: String?
         var instructions: String?
+        var type: String?
+        var aliases: [String]?
     }
 
     private func importJSON(_ text: String) {
@@ -125,16 +127,21 @@ struct ImportExercisesView: View {
         var count = 0
         for item in items {
             let key = ExerciseRegistry.key(item.name)
-            guard !key.isEmpty, item.name.count <= 160 else { throw ExchangeError("Invalid exercise name.") }
+            guard item.aliases?.isEmpty != false else {
+                throw ExchangeError("Custom aliases are unsupported. Use one distinct name per exercise.")
+            }
+            guard let type = ExerciseType(rawValue: item.type ?? "strength"),
+                  !key.isEmpty, item.name.count <= 160 else { throw ExchangeError("Invalid exercise name.") }
             if let matches = groups[key] {
                 guard matches.count == 1, let match = matches.first,
+                      item.type == nil || match.exerciseType == type,
                       ExerciseRegistry.compatibleEquipment(item.equipment ?? "", with: match.equipment) else {
                     throw ExchangeError("Review the equipment or give \(item.name) a distinct variation name before importing.")
                 }
                 continue
             }
             let exercise = Exercise(name: item.name, primaryMuscle: item.muscle ?? item.primaryMuscle ?? "",
-                                    equipment: item.equipment ?? "", instructions: item.instructions ?? "", isUserCreated: true)
+                                    equipment: item.equipment ?? "", instructions: item.instructions ?? "", isUserCreated: true, exerciseType: type)
             store.insert(exercise)
             groups[key] = [exercise]
             count += 1

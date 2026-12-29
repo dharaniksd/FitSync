@@ -403,7 +403,7 @@ enum SeedData {
             }
 
             // Ensure media entries exist without duplicating.
-            if !ex.imageURL.isEmpty {
+            if !ex.imageURL.isEmpty, ReviewedMedia.allows(ex.imageURL, for: ex.name) {
                 let hasImage = exercise.media.contains { $0.type == .remoteImage && $0.value == ex.imageURL }
                 if !hasImage {
                     let img = ExerciseMedia(type: .remoteImage, value: ex.imageURL, order: 0)
@@ -412,7 +412,7 @@ enum SeedData {
                 }
             }
 
-            if !ex.videoId.isEmpty {
+            if !ex.videoId.isEmpty, ReviewedMedia.allows(ex.videoId, for: ex.name) {
                 let hasVideo = exercise.media.contains { $0.type == .youtubeVideo && $0.value == ex.videoId }
                 if !hasVideo {
                     let vid = ExerciseMedia(type: .youtubeVideo, value: ex.videoId, order: 1)
@@ -425,7 +425,7 @@ enum SeedData {
             if let gifFile = Self.exerciseGIFs[ex.name] {
                 let gifURL = "https://raw.githubusercontent.com/dharaniksd/GYM/main/exercise_gifs/\(gifFile)"
                 let hasGIF = exercise.media.contains { $0.type == .remoteImage && $0.value == gifURL }
-                if !hasGIF {
+                if !hasGIF, ReviewedMedia.allows(gifURL, for: ex.name) {
                     let gif = ExerciseMedia(type: .remoteImage, value: gifURL, order: 2)
                     gif.exercise = exercise
                     context.insert(gif)
@@ -465,7 +465,8 @@ enum SeedData {
             guard !existingTemplates.contains(where: { $0.id == template.id }), let exercise = ex(named: exerciseName) else { return }
             let exists = template.items.contains { $0.exercise?.id == exercise.id }
             if exists { return }
-            let time = ["Plank": 30, "Treadmill (Cardio)": 1200, "Cycling (Cardio)": 600][exerciseName]
+            // These legacy cardio prescriptions are in minutes. Holds are already in seconds.
+            let time = exercise.tracking.supports("hold") ? reps : exercise.isCardio ? reps * 60 : nil
             let item = TemplateItem(order: order, defaultSets: sets, defaultReps: time == nil ? reps : 0)
             item.targetSeconds = time
             item.template = template

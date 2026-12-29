@@ -15,6 +15,8 @@ struct FitExchange: Codable {
         var equipment: String?
         var type: ExerciseType?
         var instructions: String?
+        var tracking: ExerciseTracking?
+        var measurementUnits: [String: String]?
     }
     struct Item: Codable {
         var exercise: Reference
@@ -143,6 +145,7 @@ struct FitExchange: Codable {
     }
 
     func validate() throws {
+        guard version == 1, format == "FitSync" else { throw ExchangeError("Unsupported FitSync version.") }
         let plans = payload.plans ?? []
         let templates = payload.templates ?? []
         let exercises = payload.exercises ?? []
@@ -155,12 +158,23 @@ struct FitExchange: Codable {
         }
         let names = plans.map(\.title) + templates.map(\.title) + exercises.map(\.name)
         guard Set(names.map(Self.key)).count == names.count,
+              Set(exercises.map { ExerciseRegistry.key($0.name) }).count == exercises.count,
               names.allSatisfy(Self.validName), references.allSatisfy({ Self.validName($0.name) }),
               exercises.allSatisfy({ $0.type != nil }) else {
             throw ExchangeError("Use distinct, nonempty names up to 160 characters and specify each library exercise type.")
         }
         var ids = [UUID: String]()
+        var configs = [UUID: ExerciseTracking]()
         for ref in references {
+            if let tracking = ref.tracking, let units = ref.measurementUnits, units != tracking.units {
+                throw ExchangeError("Measurement units conflict with tracking for \(ref.name).")
+            }
+            if let id = ref.id, let rules = ref.tracking, let prior = configs.updateValue(rules, forKey: id), prior != rules {
+                throw ExchangeError("Conflicting tracking for \(ref.name).")
+            }
+            if let tracking = ref.tracking, !tracking.isValid {
+                throw ExchangeError("Invalid measurement fields for \(ref.name). Review required and optional values.")
+            }
             if let id = ref.id, let prior = ids.updateValue(Self.key(ref.name), forKey: id),
                prior != Self.key(ref.name) || type == .exercises {
                 throw ExchangeError("Conflicting exercise ID for \(ref.name).")
@@ -189,7 +203,7 @@ struct FitExchange: Codable {
                 throw ExchangeError("Invalid sets or reps for \(item.exercise.name). Use a positive count or range such as 8-12.")
             }
             if type == .templates {
-                guard item.reps.range(of: #"^[1-9][0-9]*( sec| each side)?$"#, options: .regularExpression) != nil,
+                guard item.reps.range(of: #"^[1-9][0-9]*( sec)?( each side)?$"#, options: .regularExpression) != nil,
                       (0...Limits.rest).contains(item.restSeconds ?? 0), item.weight == nil, item.notes == nil else {
                     throw ExchangeError("Use positive reps, reps each side or explicit seconds and a valid rest period.")
                 }

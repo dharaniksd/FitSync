@@ -22,6 +22,15 @@ struct YouTubePlayerView: View {
     }
 
     var body: some View {
+        if watchURL == nil {
+            Label("Video unavailable", systemImage: "video.slash")
+                .foregroundStyle(.secondary)
+        } else {
+            playerButton
+        }
+    }
+
+    private var playerButton: some View {
         Button {
             showSafari = true
         } label: {
@@ -51,16 +60,18 @@ struct YouTubePlayerView: View {
                 }
 
                 // Play button overlay
-                Circle()
-                    .fill(.red)
-                    .frame(width: 60, height: 60)
-                    .overlay(
-                        Image(systemName: "play.fill")
-                            .font(.title2)
-                            .foregroundColor(.white)
-                            .offset(x: 2)
-                    )
-                    .shadow(color: .black.opacity(0.3), radius: 4, y: 2)
+                if !thumbnailFailed {
+                    Circle()
+                        .fill(.red)
+                        .frame(width: 60, height: 60)
+                        .overlay(
+                            Image(systemName: "play.fill")
+                                .font(.title2)
+                                .foregroundColor(.white)
+                                .offset(x: 2)
+                        )
+                        .shadow(color: .black.opacity(0.3), radius: 4, y: 2)
+                }
             }
         }
         .buttonStyle(.plain)
@@ -86,7 +97,7 @@ struct YouTubePlayerView: View {
                 Image(systemName: "play.rectangle.fill")
                     .font(.system(size: 36))
                     .foregroundStyle(.secondary)
-                Text("Watch on YouTube")
+                Text("Preview unavailable. Open YouTube")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

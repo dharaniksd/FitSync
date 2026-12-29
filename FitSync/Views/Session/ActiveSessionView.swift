@@ -3,7 +3,7 @@ import SwiftData
 import AudioToolbox
 
 private enum WorkoutField: Hashable {
-    case weight(UUID), reps(UUID), duration(UUID)
+    case weight(UUID), reps(UUID), duration(UUID), distance(UUID)
 }
 
 struct ActiveSessionView: View {
@@ -91,7 +91,15 @@ struct ActiveSessionView: View {
                 VStack(spacing: 0) {
                     workoutList
                         .onChange(of: session.currentExerciseID) {
+                            guard focusedField == nil else { return }
                             withAnimation(Performance.feedback(reduceMotion: reduceMotion)) { proxy.scrollTo("workoutSummary", anchor: .top) }
+                        }
+                        .onChange(of: current?.currentSet?.id) { old, next in
+                            guard let old, let next, focusedField == nil,
+                                  current?.sets.contains(where: { $0.id == old && $0.isLogged }) == true else { return }
+                            withAnimation(Performance.feedback(reduceMotion: reduceMotion)) {
+                                proxy.scrollTo(next, anchor: typeSize.isAccessibilitySize ? .top : .center)
+                            }
                         }
                     if focusedField == nil && !inlineControls {
                         controls
@@ -170,6 +178,7 @@ struct ActiveSessionView: View {
                         SmartLogging.afterLog(current, session: session, context: context)
                         if SmartLogging.autoRest { setRest(current.plannedRestSeconds ?? UserSettings.shared.restTimerDuration) }
                         else { clearRest() }
+                        if saveError == nil { watchConnectivity.refreshWorkout() }
                     }, onStop: clearRest,
                     onRemove: { remove(current) }, onSave: save,
                     onError: { saveError = $0 })
@@ -193,6 +202,10 @@ struct ActiveSessionView: View {
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(current?.id == exercise.id ? .isSelected : [])
                     .disabled(session.isPaused)
+                    if exercise.isSkipped {
+                        SkippedSets(exercise: exercise) { select(exercise) }
+                            .disabled(session.isPaused)
+                    }
                 }
                 Button("Add Exercise", systemImage: "plus.circle") { showingAddExercise = true }
                     .buttonStyle(PerformanceButtonStyle(kind: session.sessionExercises.isEmpty ? .primary : .secondary))
@@ -240,9 +253,17 @@ struct ActiveSessionView: View {
         .toolbar(.hidden, for: .tabBar)
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
-                if case .weight(let id) = focusedField {
-                    Button("Next") { focusedField = .reps(id) }
-                        .accessibilityLabel("Move to repetitions")
+                if case .weight(let id) = focusedField, let rules = current?.tracking {
+                    if rules.supports("reps") {
+                        Button("Next") { focusedField = .reps(id) }
+                            .accessibilityLabel("Move to repetitions")
+                    } else if rules.supports("distance") {
+                        Button("Next") { focusedField = .distance(id) }
+                            .accessibilityLabel("Move to distance")
+                    } else if rules.duration {
+                        Button("Next") { focusedField = .duration(id) }
+                            .accessibilityLabel("Move to duration")
+                    }
                 }
                 Spacer()
                 Button("Done") {
@@ -470,7 +491,7 @@ struct ActiveSessionView: View {
     private func setRest(_ seconds: Int, paused: Bool = false) {
         now = .now
         NotificationManager.shared.cancelRestTimerNotification()
-        let next = current?.sortedSets.first { !$0.isLogged }
+        let next = current?.currentSet
         let duration = next == nil ? 0 : max(0, seconds)
         WorkoutLog.rest(session, duration: duration, paused: paused, at: now)
         if let current {
@@ -490,13 +511,8 @@ struct ActiveSessionView: View {
         se.session = session
         se.exercise = exercise
         context.insert(se)
-        // Add one default set (cardio: 10 min level 5; strength: 10 reps 0 kg)
-        let entry: SetEntry
-        if exercise.isCardio {
-            entry = SetEntry(setNumber: 1, reps: 0, weight: 0, durationSeconds: 600, cardioLevel: 5)
-        } else {
-            entry = SetEntry(setNumber: 1, reps: 10, weight: 0)
-        }
+        let entry = SetEntry(reps: exercise.tracking.supports("reps") ? 10 : 0,
+                             durationSeconds: exercise.isCardio ? 600 : 0)
         entry.fillableFields = 15
         entry.sessionExercise = se
         context.insert(entry)
@@ -506,17 +522,16 @@ struct ActiveSessionView: View {
     private func finishSession() {
         guard !session.isFinished, session.modelContext != nil,
               session.sessionExercises.contains(where: { $0.sets.contains(where: \.isLogged) }) else { return }
-        clearRest()
-        pause()
         do {
             try WorkoutLog.finish(session, at: .now, in: context)
             guard session.isFinished else { return }
         } catch {
-            context.rollback()
             saveError = error.localizedDescription
             return
         }
 
+        NotificationManager.shared.cancelRestTimerNotification()
+        watchConnectivity.publishCompletion(session, context: context)
         NotificationManager.shared.scheduleInactivityReminder(afterDays: NotificationManager.shared.inactivityReminderDays)
         // Sync with Apple Health
         healthKit.saveWorkout(session)
@@ -524,13 +539,13 @@ struct ActiveSessionView: View {
 
     private func cancelSession() {
         guard !session.isFinished, session.modelContext != nil else { return }
-        clearRest()
-        watchConnectivity.finish()
+        let discardedID = session.id
         do { try WorkoutLog.discard(session, in: context) } catch {
-            context.rollback()
             saveError = error.localizedDescription
             return
         }
+        NotificationManager.shared.cancelRestTimerNotification()
+        watchConnectivity.publishCancellation(discardedID, context: context)
         closeEditor()
     }
 }
@@ -539,11 +554,24 @@ struct ActiveSessionView: View {
 // Keep persisted transitions independent of presentation, notifications and device sync.
 @MainActor
 enum WorkoutLog {
+    static func start(in context: ModelContext, populate: (WorkoutSession) -> Void) throws
+        -> (session: WorkoutSession, existing: Bool) {
+        if let existing = try WorkoutSession.unfinished(in: context) { return (existing, true) }
+        let session = WorkoutSession()
+        try LibraryWrite.save(in: context) {
+            context.insert(session)
+            populate(session)
+            session.currentExerciseID = session.sortedExercises.first?.id
+        }
+        return (session, false)
+    }
+
     static func remaining(_ session: WorkoutSession, at now: Date) -> Int {
         session.restDeadline.map { max(0, Int($0.timeIntervalSince(now).rounded(.up))) } ?? session.frozenRest
     }
 
     static func pause(_ session: WorkoutSession, at now: Date) {
+        WorkoutIntervals.record(session, until: now)
         session.duration = session.elapsed(at: now)
         session.runningSince = nil
         session.isPaused = true
@@ -564,13 +592,26 @@ enum WorkoutLog {
 
     static func discard(_ session: WorkoutSession, in context: ModelContext) throws {
         guard !session.isFinished, session.modelContext === context else { return }
-        context.delete(session)
-        try context.save()
+        let id = session.id
+        try LibraryWrite.save(in: context) { context.delete(session) }
+        try? FileManager.default.removeItem(at: WorkoutIntervals.file(id))
     }
 
-    // The editor clears rest and pauses the clock before finalizing.
-    static func finish(_ session: WorkoutSession, at now: Date, in context: ModelContext) throws {
-        guard !session.isFinished, session.modelContext === context else { return }
+    static func finish(_ session: WorkoutSession, at now: Date, in context: ModelContext,
+                       watchEvent: UUID? = nil, beforeSave: () throws -> Void = {}) throws {
+        guard !session.isFinished, session.modelContext === context,
+              session.sessionExercises.contains(where: { $0.sets.contains(where: \.isLogged) }) else { return }
+        // Flush logged work first. Only the terminal transition rolls back on failure.
+        try LibraryWrite.save(in: context) {
+            pause(session, at: now)
+            rest(session, duration: 0, paused: false, at: now)
+            if let watchEvent { session.lastWatchEvent = watchEvent }
+            try finalize(session, at: now, in: context)
+            try beforeSave()
+        }
+    }
+
+    private static func finalize(_ session: WorkoutSession, at now: Date, in context: ModelContext) throws {
         for item in session.sessionExercises {
             let pending = item.sets.filter { !$0.isLogged }
             if pending.count == item.sets.count {
@@ -595,7 +636,9 @@ enum WorkoutLog {
         // Persist accurate calorie burn (uses full set data now that session is complete)
         session.estimatedCaloriesBurned = CalorieBurnCalculator.totalCalories(for: session)
 
-        // Create attendance record
+        let link = session.id.uuidString
+        let linked = FetchDescriptor<AttendanceRecord>(predicate: #Predicate { $0.sessionId == link })
+        guard try context.fetchCount(linked) == 0 else { return }
         let record = AttendanceRecord(
             date: session.date,
             isAttended: true,
@@ -603,7 +646,6 @@ enum WorkoutLog {
             duration: session.duration
         )
         context.insert(record)
-        try context.save()
     }
 }
 
@@ -639,6 +681,28 @@ private struct ExerciseProgressRow: View {
 
 // MARK: – Per-exercise section
 
+private struct SkippedSets: View {
+    let exercise: SessionExercise
+    let restore: () -> Void
+
+    var body: some View {
+        ForEach(exercise.sortedSets.filter { !$0.isLogged }) { entry in
+            Button(action: restore) {
+                HStack {
+                    Label("Set \(entry.setNumber) · Skipped", systemImage: "forward.fill")
+                    Spacer()
+                    Text("Restore exercise")
+                }
+                .frame(minHeight: Performance.Size.target)
+                .foregroundStyle(Performance.Ink.destructive)
+                .padding(.horizontal, Performance.Space.sm)
+                .background(Performance.Ink.destructive.opacity(0.1), in: .rect(cornerRadius: 14))
+            }
+            .buttonStyle(.plain)
+        }
+    }
+}
+
 private struct SessionExerciseSection: View {
     @Bindable var sessionExercise: SessionExercise
     @Environment(\.modelContext) private var context
@@ -658,7 +722,7 @@ private struct SessionExerciseSection: View {
         guard let exercise = sessionExercise.exercise else { return [] }
         for session in history {
             let sets = session.sortedExercises.filter { $0.exercise?.id == exercise.id }
-                .flatMap(\.sortedSets).filter { $0.isLogged && (isCardio ? $0.durationSeconds > 0 : $0.reps > 0) }
+                .flatMap(\.sortedSets).filter { $0.isLogged && (isCardio ? $0.durationSeconds > 0 : $0.reps > 0 || (sessionExercise.tracking.supports("distance") && $0.distanceMeters != nil)) }
             if !sets.isEmpty { return sets }
         }
         return []
@@ -700,7 +764,7 @@ private struct SessionExerciseSection: View {
                 }
                 if !isCardio {
                     let unit = UserSettings.shared.weightUnit
-                    let best = WeightUnit.kg.convert(sessionExercise.bestEstimated1RM(), to: unit)
+                    let best = WeightUnit.kg.convert(sessionExercise.sets.filter { $0.isLogged && $0.setType == .working }.map(\.estimatedOneRepMax).max() ?? 0, to: unit)
                     if best > 0 {
                         Text("Estimated 1RM · \(best, format: .number.precision(.fractionLength(0...1))) \(unit.rawValue)")
                             .font(.footnote).foregroundStyle(Performance.Ink.secondary)
@@ -717,15 +781,36 @@ private struct SessionExerciseSection: View {
         }
         .listRowBackground(Performance.Ink.surface)
 
-        Section("Sets") {
+        Section {
+            let completed = sessionExercise.completedSetCount
+            let currentID = sessionExercise.currentSet?.id
+            ProgressView(value: Double(completed), total: Double(max(1, sets.count))) {
+                Text("Sets · \(completed) of \(sets.count) completed").font(.headline)
+            }
+            .tint(Performance.Ink.accent)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Sets · \(completed) of \(sets.count) completed")
+            .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 6, trailing: 0))
             ForEach(sets) { setEntry in
-                SetEntryRow(setEntry: setEntry, focus: focus, isCardio: isCardio, exerciseName: exerciseName,
+                WorkoutSetCard(setEntry: setEntry, current: currentID == setEntry.id, focus: focus, isCardio: isCardio, exerciseName: exerciseName,
                             previous: SetInput.previous(for: setEntry, in: sets, history: prior),
                             onSetDone: onRest, onUndo: onStop, onSave: onSave, onError: onError)
+                    .id(setEntry.id)
+                    .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
             }
             .onDelete { indices in
                 onStop()
+                sessionExercise.sets.removeAll { entry in indices.contains { sets[$0].id == entry.id } }
                 for i in indices { context.delete(sets[i]) }
+                SmartLogging.prepare(sessionExercise, context: context)
+                onSave()
+            }
+            .onMove { indices, destination in
+                var reordered = sets
+                reordered.move(fromOffsets: indices, toOffset: destination)
+                for (index, entry) in reordered.enumerated() { entry.setNumber = index + 1 }
+                onStop()
+                SmartLogging.prepare(sessionExercise, context: context)
                 onSave()
             }
             Button("Add Set", systemImage: "plus.circle", action: addSet)
@@ -739,12 +824,13 @@ private struct SessionExerciseSection: View {
                 Button("Cancel", role: .cancel) {}
             }
         }
-        .listRowBackground(Performance.Ink.surface)
+        .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
     }
 
     private func addSet() {
         let nextNumber = (sessionExercise.sets.map { $0.setNumber }.max() ?? 0) + 1
-        let entry = SetEntry(setNumber: nextNumber, reps: isCardio ? 0 : 10, durationSeconds: isCardio ? 600 : 0)
+        let entry = SetEntry(setNumber: nextNumber, reps: sessionExercise.tracking.supports("reps") ? 10 : 0, durationSeconds: sessionExercise.exercise?.isCardio == true ? 600 : 0)
         entry.fillableFields = 15
         entry.sessionExercise = sessionExercise
         context.insert(entry)
@@ -756,6 +842,7 @@ private struct SessionExerciseSection: View {
 
 @MainActor
 enum SmartLogging {
+    static let distanceEdited = 16
     static let load = 1, reps = 2, duration = 4, level = 8
     static var enabled: Bool { HealthOptions.enabled("smartFill") }
     static var autoRest: Bool { HealthOptions.enabled("smartRest") }
@@ -773,22 +860,25 @@ enum SmartLogging {
 
     static func prepare(_ item: SessionExercise?, context: ModelContext) {
         guard enabled, let item, !item.isSkipped, item.session?.isFinished != true,
-              let next = item.sortedSets.first(where: { !$0.isLogged }), let mask = next.fillableFields, mask != 0 else { return }
+              let next = item.currentSet, let mask = next.fillableFields, mask & 15 != 0 else { return }
         let sets = item.sortedSets
         let prior = sets.prefix { $0.id != next.id }.last { $0.isLogged && $0.setType == next.setType }
         let previous = prior == nil ? history(item, context: context) : []
         guard let source = prior ?? SetInput.previous(for: next, in: sets, history: previous)
                 ?? previous.last(where: { $0.setType == next.setType }) else { return }
-        if item.usesDuration {
-            if mask & duration != 0 && source.durationSeconds > 0 {
-                next.durationSeconds = source.durationSeconds
-                if next.distanceMeters == nil { next.distanceMeters = source.distanceMeters }
-            }
-            if mask & level != 0 && (1...10).contains(source.cardioLevel) { next.cardioLevel = source.cardioLevel }
-        } else {
-            if mask & load != 0 && source.weight.isFinite && source.weight >= 0 { next.weight = source.weight }
-            if mask & reps != 0 && source.reps > 0 { next.reps = source.reps }
+        let rules = item.tracking
+        if rules.supports("side") {
+            guard next.side == 0 || next.side == source.side else { return }
+            if next.side == 0 { next.side = source.side }
         }
+        if rules.duration, mask & duration != 0, source.durationSeconds > 0 {
+            next.durationSeconds = source.durationSeconds
+        }
+        if rules.supports("distance"), mask & distanceEdited == 0, next.distanceMeters == nil,
+           let value = source.distanceMeters, (1...1000000).contains(value) { next.distanceMeters = value }
+        if rules.supports("level"), mask & level != 0, (1...10).contains(source.cardioLevel) { next.cardioLevel = source.cardioLevel }
+        if rules.load, mask & load != 0, source.weight.isFinite, source.weight >= 0 { next.weight = source.weight }
+        if rules.supports("reps"), mask & reps != 0, source.reps > 0 { next.reps = source.reps }
     }
 
     static func afterLog(_ item: SessionExercise, session: WorkoutSession, context: ModelContext) {
@@ -829,6 +919,13 @@ enum SetInput {
         return count
     }
 
+    static func meters(_ text: String, scale: Double, locale: Locale) -> Int? {
+        guard let amount = weight(text, locale: locale), scale > 0 else { return nil }
+        let meters = (amount * scale).rounded()
+        guard (1...1_000_000).contains(meters) else { return nil }
+        return Int(meters)
+    }
+
     static func duration(_ text: String) -> Int? {
         let parts = text.split(separator: ":", omittingEmptySubsequences: false)
         guard (1...2).contains(parts.count), let minutes = Int(parts[0]),
@@ -839,8 +936,23 @@ enum SetInput {
     }
 }
 
-private struct SetEntryRow: View {
+private struct WorkoutSetCard: View {
     @Bindable var setEntry: SetEntry
+    let current: Bool
+    @State private var editing = false
+    private var accent: Color {
+        if isDone { return Performance.Ink.completed }
+        return current ? Performance.Ink.accentText : Performance.Ink.secondary
+    }
+
+    private var typeColor: Color {
+        switch setEntry.setType {
+        case .working: Performance.Ink.accentText
+        case .warmup: Performance.Ink.achievement
+        case .dropset: Performance.Ink.coach
+        case .failure: Performance.Ink.destructive
+        }
+    }
     let focus: FocusState<WorkoutField?>.Binding
     @Environment(\.modelContext) private var context
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -855,12 +967,16 @@ private struct SetEntryRow: View {
     @State private var weightDraft: String?
     @State private var repsDraft: String?
     @State private var durationDraft: String?
+    @State private var distanceDraft: String?
+    @State private var distanceScale = 1.0
     private var unit: WeightUnit { UserSettings.shared.weightUnit }
     private var isDone: Bool { setEntry.isLogged }
+    private var rules: ExerciseTracking {
+        setEntry.sessionExercise?.exercise?.tracking ?? (isCardio ? .legacyCardio : .legacyStrength)
+    }
 
     private func weightString(_ kg: Double) -> String {
-        WeightUnit.kg.convert(kg, to: unit)
-            .formatted(.number.locale(locale).grouping(.never).precision(.fractionLength(0...2)))
+        WorkoutMeasurement.weight(WeightUnit.kg.convert(kg, to: unit), locale: locale)
     }
 
     private var weight: Binding<String> {
@@ -886,16 +1002,22 @@ private struct SetEntryRow: View {
                 set: { text in
             durationDraft = text
             setEntry.fillableFields = (setEntry.fillableFields ?? 0) & ~SmartLogging.duration
-            if let seconds = SetInput.duration(text) { setEntry.durationSeconds = seconds }
+            if (text.isEmpty || text == "0:00") && !rules.timed { setEntry.durationSeconds = 0 }
+            else if let seconds = SetInput.duration(text) { setEntry.durationSeconds = seconds }
         })
     }
 
     private var error: Text? {
-        if isCardio {
-            return SetInput.duration(duration.wrappedValue) == nil ? Text("Enter minutes or m:ss with seconds below 60.") : nil
+        if rules.duration && (rules.timed || (durationDraft != nil && durationDraft != "" && durationDraft != "0:00")),
+           SetInput.duration(duration.wrappedValue) == nil { return Text("Enter minutes or m:ss with seconds below 60.") }
+        if rules.supports("distance"), let distanceDraft, !distanceDraft.isEmpty,
+           SetInput.meters(distanceDraft, scale: distanceScale, locale: locale) == nil {
+            return Text("Enter a distance between 1 and 1,000,000 metres.")
         }
-        if SetInput.weight(weight.wrappedValue, locale: locale) == nil { return Text("Enter a nonnegative weight.") }
-        if SetInput.reps(repetitions.wrappedValue) == nil { return Text("Enter a positive whole number of reps.") }
+        if rules.required.contains("distance") && (setEntry.distanceMeters ?? 0) <= 0 { return Text("Enter a distance.") }
+        if rules.load && SetInput.weight(weight.wrappedValue, locale: locale) == nil { return Text("Enter a nonnegative weight.") }
+        if rules.requiresLoad && setEntry.weight <= 0 { return Text("Enter a positive load.") }
+        if rules.supports("reps") && SetInput.reps(repetitions.wrappedValue) == nil { return Text("Enter a positive whole number of reps.") }
         return nil
     }
 
@@ -905,73 +1027,121 @@ private struct SetEntryRow: View {
             : AnyLayout(HStackLayout(spacing: Performance.Space.sm))
         VStack(alignment: .leading, spacing: Performance.Space.xs) {
             layout {
-                Text("Set \(setEntry.setNumber)").font(.headline).accessibilityAddTraits(.isHeader)
-                Spacer(minLength: 0)
-                if !isCardio {
-                    Picker("Set type", selection: $setEntry.setType) {
-                        ForEach(SetType.allCases, id: \.self) { type in Text(type.displayName).tag(type) }
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Set \(setEntry.setNumber)").font(.title3.bold()).accessibilityAddTraits(.isHeader)
+                    Label(isDone ? "Completed" : current ? "Current set" : "Upcoming",
+                          systemImage: isDone ? "checkmark.circle.fill" : current ? "play.circle.fill" : "circle")
+                        .font(.footnote.bold()).foregroundStyle(accent)
+                }
+                if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
+                if !isCardio && isDone {
+                    HStack(spacing: 5) {
+                        Circle().fill(typeColor).frame(width: 8, height: 8)
+                        Text(LocalizedStringKey(setEntry.setType.displayName)).font(.subheadline.weight(.medium))
                     }
-                    .pickerStyle(.menu).labelsHidden().disabled(isDone)
-                    .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)
-                    .frame(minHeight: Performance.Size.target)
+                    .accessibilityElement(children: .combine)
+                } else if !isCardio {
+                    Menu {
+                        Picker("Set type", selection: $setEntry.setType) {
+                            ForEach(SetType.allCases, id: \.self) { type in Text(LocalizedStringKey(type.displayName)).tag(type) }
+                        }
+                    } label: {
+                        HStack(spacing: 5) {
+                            Circle().fill(typeColor).frame(width: 8, height: 8)
+                            Text(LocalizedStringKey(setEntry.setType.displayName)).font(.subheadline.weight(.medium))
+                            Image(systemName: "chevron.down").font(.caption2)
+                        }
+                        .frame(minHeight: Performance.Size.target)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
                     .accessibilityLabel("Set \(setEntry.setNumber) type")
+                    .accessibilityValue(Text(LocalizedStringKey(setEntry.setType.displayName)))
                     .onChange(of: setEntry.setType) {
                         if !setEntry.isLogged, let fields = setEntry.fillableFields {
                             if fields & SmartLogging.load != 0 { setEntry.weight = 0 }
-                            if fields & SmartLogging.reps != 0 { setEntry.reps = 10 }
+                            if rules.supports("reps") && fields & SmartLogging.reps != 0 { setEntry.reps = 10 }
                             SmartLogging.prepare(setEntry.sessionExercise, context: context)
                         }
                         onSave()
                     }
                 }
-                Button {
-                    if isDone {
-                        setEntry.editToken = UUID()
-                        setEntry.isLogged = false
-                        onUndo()
-                    } else {
-                        markDone()
-                    }
-                } label: {
-                    Label(isDone ? "Undo" : "Done", systemImage: isDone ? "arrow.uturn.left" : "checkmark")
-                }
-                .buttonStyle(PerformanceButtonStyle(kind: isDone ? .secondary : .primary))
-                .disabled(!isDone && error != nil)
-                .accessibilityLabel(isDone ? "Undo \(exerciseName) set \(setEntry.setNumber)" : "Complete \(exerciseName) set \(setEntry.setNumber)")
             }
-            if let previous {
-                if isCardio {
-                    Text("Previous · \(Duration.seconds(previous.durationSeconds), format: .time(pattern: .minuteSecond)) · Level \(previous.cardioLevel)")
-                } else {
-                    Text("Previous · \(weightString(previous.weight)) \(unit.rawValue) × \(previous.reps)")
-                }
+            if let previous, !isDone {
+                Text("Previous · \(previous.measurementSummary(unit, includeLegacy: false))")
             }
             if isDone {
-                Label {
-                    if isCardio {
-                        if let meters = setEntry.distanceMeters { Text("\(meters) m") }
-                        Text("\(Duration.seconds(setEntry.durationSeconds), format: .time(pattern: .minuteSecond)) · Level \(setEntry.cardioLevel)")
-                    } else {
-                        Text("\(weightString(setEntry.weight)) \(unit.rawValue) × \(setEntry.reps) reps")
-                    }
-                } icon: { Image(systemName: "checkmark.circle.fill") }
-                .font(.headline).foregroundStyle(Performance.Ink.accentText)
-            } else {
                 layout {
-                    if isCardio {
-                        TextField("Metres", value: $setEntry.distanceMeters, format: .number)
-                            .keyboardType(.numberPad)
-                            .performanceInput("Distance (m)")
-                            .onChange(of: setEntry.distanceMeters) { _, value in
-                                if let value, !(1...1000000).contains(value) { setEntry.distanceMeters = nil }
-                                onSave()
+                    VStack(alignment: .leading) {
+                        Text(setEntry.measurementSummary(unit))
+                    }
+                    .font(.headline.monospacedDigit())
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    HStack {
+                        Group {
+                            Button { editing = true } label: {
+                                Image(systemName: "pencil").frame(width: 44, height: 44)
                             }
-                        TextField("10:00", text: duration)
+                            .accessibilityLabel("Edit \(exerciseName) set \(setEntry.setNumber)")
+                        }
+                        Button {
+                            guard setEntry.isLogged else { return }
+                            setEntry.editToken = UUID()
+                            setEntry.isLogged = false
+                            onUndo()
+                        } label: {
+                            Image(systemName: "arrow.uturn.left").frame(width: 44, height: 44)
+                        }
+                        .accessibilityLabel("Undo \(exerciseName) set \(setEntry.setNumber)")
+                    }
+                    .buttonStyle(.borderless)
+                    .tint(Performance.Ink.text)
+                }
+            } else {
+                let fields = rules.duration || rules.supports("side") ? AnyLayout(VStackLayout(alignment: .leading)) : layout
+                fields {
+                    if rules.supports("side") {
+                        Picker("Side", selection: $setEntry.side) {
+                            Text("Unspecified").tag(0)
+                            Text("Left").tag(1)
+                            Text("Right").tag(2)
+                            Text("Both · per side").tag(3)
+                        }
+                        .accessibilityIdentifier("tracking.side.\(setEntry.setNumber)")
+                        .onChange(of: setEntry.side) { onSave() }
+                    }
+                    if rules.supports("distance") {
+                        Picker("Distance unit", selection: $distanceScale) {
+                            Text("m").tag(1.0)
+                            Text("km").tag(WorkoutMeasurement.Distance.kilometers.scale)
+                            Text("mi").tag(WorkoutMeasurement.Distance.miles.scale)
+                        }
+                        .pickerStyle(.segmented)
+                        .onChange(of: distanceScale) { distanceDraft = nil }
+                        TextField("Distance", text: Binding(get: {
+                            distanceDraft ?? setEntry.distanceMeters.map {
+                                (Double($0) / distanceScale).formatted(.number.locale(locale).grouping(.never).precision(.fractionLength(0...5)))
+                            } ?? ""
+                        }, set: { text in
+                            distanceDraft = text
+                            setEntry.fillableFields = (setEntry.fillableFields ?? 0) | SmartLogging.distanceEdited
+                            if text.isEmpty { setEntry.distanceMeters = nil }
+                            else if let meters = SetInput.meters(text, scale: distanceScale, locale: locale) { setEntry.distanceMeters = meters }
+                        }))
+                        .focused(focus, equals: .distance(setEntry.id))
+                        .keyboardType(.decimalPad)
+                        .performanceInput(distanceScale == 1 ? "Distance (m)" : distanceScale == 1000 ? "Distance (km)" : "Distance (mi)")
+                        .onChange(of: setEntry.distanceMeters) { onSave() }
+                    }
+                    if rules.duration {
+                        TextField("0:00", text: duration)
                             .keyboardType(.numbersAndPunctuation)
                             .focused(focus, equals: .duration(setEntry.id))
                             .font(.title3.weight(.semibold))
-                            .performanceInput("Time (m:ss)", isFocused: focus.wrappedValue == .duration(setEntry.id),
+                            .performanceInput(rules.supports("hold") ? "Hold (m:ss)" : rules.timed ? "Time (m:ss)" : "Optional time (m:ss)", isFocused: focus.wrappedValue == .duration(setEntry.id),
                                               spokenLabel: "\(exerciseName), set \(setEntry.setNumber), duration in minutes and seconds")
+                    }
+                    if rules.supports("level") {
                         Picker("Level", selection: Binding(get: { setEntry.cardioLevel }, set: {
                             setEntry.fillableFields = (setEntry.fillableFields ?? 0) & ~SmartLogging.level
                             setEntry.cardioLevel = $0
@@ -981,18 +1151,21 @@ private struct SetEntryRow: View {
                         .pickerStyle(.menu).frame(minHeight: Performance.Size.input)
                         .accessibilityLabel("\(exerciseName), set \(setEntry.setNumber), cardio level")
                         .onChange(of: setEntry.cardioLevel) { onSave() }
-                    } else {
+                    }
+                    if rules.load {
                         TextField("0", text: weight)
                             .keyboardType(.decimalPad)
                             .focused(focus, equals: .weight(setEntry.id))
                             .font(.title3.weight(.semibold))
-                            .performanceInput("Weight (\(unit.rawValue))", isFocused: focus.wrappedValue == .weight(setEntry.id),
-                                              spokenLabel: "\(exerciseName), set \(setEntry.setNumber), weight in \(unit.rawValue)")
+                            .performanceInput("\(rules.loadLabel) (\(unit.rawValue))", isFocused: focus.wrappedValue == .weight(setEntry.id),
+                                              spokenLabel: "\(exerciseName), set \(setEntry.setNumber), \(rules.loadLabel) in \(unit.rawValue)")
+                    }
+                    if rules.supports("reps") {
                         TextField("0", text: repetitions)
                             .keyboardType(.numberPad)
                             .focused(focus, equals: .reps(setEntry.id))
                             .font(.title3.weight(.semibold))
-                            .performanceInput("Reps", isFocused: focus.wrappedValue == .reps(setEntry.id),
+                            .performanceInput(rules.supports("side") ? "Reps per side" : "Reps", isFocused: focus.wrappedValue == .reps(setEntry.id),
                                               spokenLabel: "\(exerciseName), set \(setEntry.setNumber), repetitions")
                     }
                 }
@@ -1001,9 +1174,31 @@ private struct SetEntryRow: View {
                     Label { error } icon: { Image(systemName: "exclamationmark.circle") }
                         .foregroundStyle(Performance.Ink.destructive)
                 }
+                Button("Done", systemImage: "checkmark", action: markDone)
+                    .buttonStyle(PerformanceButtonStyle(kind: current ? .primary : .secondary))
+                    .disabled(error != nil)
+                    .accessibilityLabel("Complete \(exerciseName) set \(setEntry.setNumber)")
             }
         }
-        .padding(.vertical, Performance.Space.xs)
+        .padding(Performance.Space.sm)
+        .background(accent.opacity(isDone || current ? 0.065 : 0))
+        .background(Performance.Ink.surface)
+        .clipShape(.rect(cornerRadius: 16))
+        .overlay {
+            RoundedRectangle(cornerRadius: 16)
+                .strokeBorder(accent.opacity(current && !isDone ? 1 : 0.4))
+                .allowsHitTesting(false)
+        }
+        .sheet(isPresented: $editing) {
+            RecordedSetEditor(entry: setEntry, onSave: onSave)
+        }
+        .onChange(of: isDone) {
+            weightDraft = nil
+            repsDraft = nil
+            durationDraft = nil
+            distanceDraft = nil
+            editing = false
+        }
         .font(.subheadline)
         .foregroundStyle(Performance.Ink.text)
         .onChange(of: setEntry.weight) {
@@ -1019,7 +1214,7 @@ private struct SetEntryRow: View {
         .onChange(of: unit) { weightDraft = nil }
         .onDisappear {
             switch focus.wrappedValue {
-            case .weight(let id), .reps(let id), .duration(let id):
+            case .weight(let id), .reps(let id), .duration(let id), .distance(let id):
                 if id == setEntry.id { focus.wrappedValue = nil }
             case nil: break
             }
@@ -1029,14 +1224,16 @@ private struct SetEntryRow: View {
     private func markDone() {
         guard !isDone, error == nil else { return }
         focus.wrappedValue = nil
+        let previousFields = setEntry.fillableFields
         let previousDate = setEntry.completedAt
         setEntry.completedAt = Date()
-        setEntry.fillableFields = 0
+        setEntry.fillableFields = (setEntry.fillableFields ?? 0) & 96
         setEntry.isLogged = true
         do {
             try context.save()
         } catch {
             setEntry.isLogged = false
+            setEntry.fillableFields = previousFields
             setEntry.completedAt = previousDate
             onError(error.localizedDescription)
             return
@@ -1044,12 +1241,11 @@ private struct SetEntryRow: View {
 
         // Haptic feedback
         if UserSettings.shared.enableHapticFeedback {
-            let generator = UINotificationFeedbackGenerator()
-            generator.notificationOccurred(.success)
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
         }
 
         // Set-completion notification
-        if !isCardio && UserSettings.shared.setCompletionNotificationsEnabled {
+        if setEntry.sessionExercise?.session != nil && rules.volume && UserSettings.shared.setCompletionNotificationsEnabled {
             NotificationManager.shared.scheduleSetCompletionNotification(
                 setNumber: setEntry.setNumber,
                 exerciseName: exerciseName,
@@ -1063,46 +1259,112 @@ private struct SetEntryRow: View {
     }
 }
 
+extension SetEntry {
+    func measurementSummary(_ unit: WeightUnit, includeLegacy: Bool = true) -> String {
+        let rules = sessionExercise?.tracking ?? .legacyStrength
+        var parts: [String] = []
+        if weight != 0 && (rules.load || includeLegacy) {
+            let value = WorkoutMeasurement.weight(WeightUnit.kg.convert(weight, to: unit))
+            parts.append("\(rules.loadLabel) \(value) \(unit.rawValue)")
+        }
+        if reps > 0 && (rules.supports("reps") || includeLegacy) { parts.append(String(localized: "\(reps) reps")) }
+        if durationSeconds > 0 && (rules.duration || includeLegacy) { parts.append(WorkoutMeasurement.clock(durationSeconds)) }
+        if let distanceMeters, rules.supports("distance") || includeLegacy { parts.append("\(distanceMeters.formatted()) m") }
+        if rules.supports("level") || (includeLegacy && durationSeconds > 0 && reps == 0 && cardioLevel != 5) {
+            parts.append(String(localized: "Level \(cardioLevel)"))
+        }
+        if side != 0 { parts.append(["", String(localized: "Left"), String(localized: "Right"), String(localized: "Each side")][side]) }
+        return parts.joined(separator: " · ")
+    }
+}
+
+private struct RecordedSetEditor: View {
+    let entry: SetEntry
+    let onSave: () -> Void
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var context
+    @State private var draft: HistoryDraft.Row
+
+    init(entry: SetEntry, onSave: @escaping () -> Void) {
+        self.entry = entry
+        self.onSave = onSave
+        _draft = State(initialValue: .init(id: entry.id, number: entry.setNumber, weight: entry.weight,
+                                           reps: entry.reps, seconds: entry.durationSeconds, level: entry.cardioLevel,
+                                           distance: entry.distanceMeters, notes: entry.notes, side: entry.side))
+    }
+
+    var body: some View {
+        let rules = entry.sessionExercise?.tracking ?? .legacyStrength
+        NavigationStack {
+            Form { EditableSetRow(setEntry: $draft, rules: rules) }
+            .multilineTextAlignment(.trailing)
+            .navigationTitle("Edit set \(entry.setNumber)")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        guard draft.valid(for: rules), entry.isLogged, entry.sessionExercise?.session?.isFinished != true else { return }
+                        entry.weight = draft.weight
+                        entry.reps = draft.reps
+                        entry.durationSeconds = draft.seconds
+                        entry.distanceMeters = draft.distance
+                        entry.cardioLevel = draft.level
+                        entry.side = draft.side
+                        entry.editToken = UUID()
+                        SmartLogging.prepare(entry.sessionExercise, context: context)
+                        onSave()
+                        dismiss()
+                    }
+                    .disabled(!draft.valid(for: rules))
+                }
+            }
+        }
+    }
+}
+
 // MARK: – Exercise picker
 
 private struct ExercisePickerForSession: View {
     @Query(sort: \Exercise.name) private var exercises: [Exercise]
     let onSelect: (Exercise) -> Void
-    @State private var search = ""
+    @State private var filter = ExerciseFilter()
+    @State private var dates: [UUID: Date] = [:]
+    private var preferences = ExercisePreferences()
     @State private var previewExercise: Exercise?
     @Environment(\.dismiss) private var dismiss
 
-    private var filtered: [Exercise] {
-        exercises.filter {
-            $0.redirectID == nil && (search.isEmpty || $0.name.localizedCaseInsensitiveContains(search) || ExerciseRegistry.key($0.name) == ExerciseRegistry.key(search))
-        }
-    }
-
     var body: some View {
         NavigationStack {
-            List(filtered) { ex in
-                HStack {
-                    Button {
-                        onSelect(ex)
-                    } label: {
-                        ExerciseRowView(exercise: ex, thumbnailSize: 64)
-                            .contentShape(Rectangle())
+            List {
+                ExerciseFilters(dates: $dates, exercises: exercises, filter: $filter)
+                let results = filter.results(exercises, favorites: preferences.ids, dates: dates)
+                if results.isEmpty {
+                    Button("Clear search and filters") { filter = ExerciseFilter() }
+                }
+                ForEach(results) { ex in
+                    HStack {
+                        Button {
+                            onSelect(ex)
+                        } label: {
+                            ExerciseRowView(exercise: ex, thumbnailSize: 64)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        Button {
+                            previewExercise = ex
+                        } label: {
+                            Image(systemName: "eye").frame(width: 44, height: 44)
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel("Preview \(ex.name)")
                     }
-                    .buttonStyle(.plain)
-                    Button {
-                        previewExercise = ex
-                    } label: {
-                        Image(systemName: "eye").frame(width: 44, height: 44)
-                    }
-                    .buttonStyle(.borderless)
-                    .accessibilityLabel("Preview \(ex.name)")
                 }
             }
             .sheet(item: $previewExercise) { exercise in
                 ExercisePreviewSheet(exercise: exercise)
             }
             .performanceList()
-            .searchable(text: $search)
+            .searchable(text: $filter.query)
             .navigationTitle("Add Exercise")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -1126,13 +1388,14 @@ struct SessionStats {
 
     init(session: WorkoutSession) {
         self.session = session
-        self.setCount = session.sessionExercises.flatMap { $0.sets }.filter(\.isLogged).count
+        let sets = session.sessionExercises.flatMap(\.measuredSets)
+        self.setCount = sets.count
         self.exerciseCount = session.sessionExercises.count
 
-        let sets = session.sessionExercises.flatMap { $0.sets }.filter(\.isLogged)
-        self.totalVolume = sets.reduce(0) { $0 + Double($1.weight) * Double($1.reps) }
-        self.totalReps = sets.reduce(0) { $0 + $1.reps }
-        self.avgRepsPerSet = setCount > 0 ? Double(totalReps) / Double(setCount) : 0
+        self.totalVolume = sets.reduce(0) { $0 + $1.trainingVolume }
+        self.totalReps = sets.reduce(0) { $0 + $1.totalRepetitions }
+        let repSets = sets.count { $0.totalRepetitions > 0 }
+        self.avgRepsPerSet = repSets > 0 ? Double(totalReps) / Double(repSets) : 0
     }
 }
 
@@ -1194,11 +1457,7 @@ private struct WorkoutRecap: View {
                             }
                         }
                         ForEach(item.sortedSets) { set in
-                            if item.usesDuration {
-                                Text("\(Duration.seconds(set.durationSeconds), format: .time(pattern: .minuteSecond)) · Level \(set.cardioLevel)")
-                            } else {
-                                Text("\(WeightUnit.kg.convert(set.weight, to: unit), format: .number.precision(.fractionLength(0...2))) \(unit.rawValue) × \(set.reps)")
-                            }
+                            Text(set.measurementSummary(unit))
                         }
                         .foregroundStyle(.secondary)
                     }
@@ -1223,29 +1482,66 @@ private struct WorkoutRecap: View {
 }
 
 #if DEBUG
-private struct WorkoutInputPreview: View {
+struct WorkoutInputPreview: View {
     @FocusState private var focus: WorkoutField?
-    @State private var strength = SetEntry(reps: 8)
-    @State private var cardio = SetEntry(durationSeconds: 600, cardioLevel: 5)
-    @State private var previous = SetEntry(reps: 6, weight: 20)
+    @State private var item = SessionExercise()
+    @Environment(\.modelContext) private var context
+    var completed = 1
+    var upcoming = false
+    var skipped = false
+    var bodyweight = false
+    var timed = false
 
     var body: some View {
         List {
-            Section("Bench Press") {
-                SetEntryRow(setEntry: strength, focus: $focus, isCardio: false, exerciseName: "Bench Press",
-                            previous: previous, onSetDone: {}, onUndo: {}, onSave: {}, onError: { _ in })
-            }
-            Section("Cycling") {
-                SetEntryRow(setEntry: cardio, focus: $focus, isCardio: true, exerciseName: "Cycling",
-                            previous: nil, onSetDone: {}, onUndo: {}, onSave: {}, onError: { _ in })
+            if item.isSkipped {
+                SkippedSets(exercise: item) { item.isSkipped = false }
+            } else {
+                ForEach(item.sortedSets) { entry in
+                    WorkoutSetCard(setEntry: entry, current: !upcoming && item.currentSet?.id == entry.id,
+                                   focus: $focus, isCardio: timed, exerciseName: "Preview",
+                                   previous: nil, onSetDone: {
+                        SmartLogging.prepare(item, context: context)
+                    }, onUndo: {}, onSave: {}, onError: { _ in })
+                    .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                }
             }
         }
         .performanceList()
-        .modelContainer(for: WorkoutSession.self, inMemory: true)
+        .onAppear {
+            guard item.sets.isEmpty else { return }
+            item.isSkipped = skipped
+            if let raw = ProcessInfo.processInfo.environment["FITSYNC_TEST_MOVEMENT"],
+               let id = UUID(uuidString: raw), let move = BundledLibrary.movements[id] {
+                item.exercise = Exercise(id: id, name: move.name, exerciseType: .cardio)
+            }
+            item.sets = (1...3).map { number in
+                let entry = SetEntry(setNumber: number, reps: timed || !item.tracking.supports("reps") ? 0 : 10,
+                                     weight: bodyweight || timed || !item.tracking.load ? 0 : 25,
+                                     setType: number == 1 ? .warmup : number == 3 ? .dropset : .working,
+                                     durationSeconds: timed || item.tracking.timed ? 600 : 0)
+                entry.isLogged = number <= completed
+                entry.fillableFields = entry.isLogged ? 0 : 15
+                return entry
+            }
+            context.insert(item)
+        }
     }
 }
 
-#Preview("Logging · Light") { WorkoutInputPreview().preferredColorScheme(.light) }
-#Preview("Logging · Compact") { WorkoutInputPreview().frame(width: 320).preferredColorScheme(.dark) }
-#Preview("Logging · AX3") { WorkoutInputPreview().dynamicTypeSize(.accessibility3).preferredColorScheme(.dark) }
+private extension WorkoutInputPreview {
+    var isolated: some View { modelContainer(for: WorkoutSession.self, inMemory: true) }
+}
+
+#Preview("Mixed · Light") { WorkoutInputPreview().isolated.preferredColorScheme(.light) }
+#Preview("Warm-up and drop · Dark") { WorkoutInputPreview().isolated.preferredColorScheme(.dark) }
+#Preview("First active") { WorkoutInputPreview(completed: 0).isolated }
+#Preview("All upcoming") { WorkoutInputPreview(completed: 0, upcoming: true).isolated }
+#Preview("Completed") { WorkoutInputPreview(completed: 3).isolated }
+#Preview("Skipped") { WorkoutInputPreview(completed: 0, skipped: true).isolated }
+#Preview("Bodyweight") { WorkoutInputPreview(bodyweight: true).isolated }
+#Preview("Duration") { WorkoutInputPreview(timed: true).isolated }
+#Preview("AX3") { WorkoutInputPreview().isolated.dynamicTypeSize(.accessibility3) }
 #endif

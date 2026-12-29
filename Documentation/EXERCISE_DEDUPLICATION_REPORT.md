@@ -12,4 +12,4 @@
 
 Both rows describe bench-supported single-arm rows, prone curls, standing calf raises, cable pulls, rope skipping (legacy bodyweight label), stationary cycling or overhand pulls. Only seeded rows with the original equipment and matching tracking type qualify. Live install counts depend on the local store.
 
-{'Verified alias': 18, 'Variation': 8, 'Missing': 20, 'Ambiguous': 4, 'Formatting': 1}
+{'Verified alias': 18, 'Missing': 20, 'Variation': 8, 'Ambiguous': 4, 'Formatting': 1}

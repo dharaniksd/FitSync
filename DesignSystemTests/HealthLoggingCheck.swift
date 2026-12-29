@@ -39,6 +39,7 @@ import SwiftData
         context.insert(set)
         return set
     }
+    try verify(item.currentSet == nil && item.completedSetCount == 0, "Empty exercise")
     let warmup = add(1, .warmup)
     warmup.weight = 5
     warmup.isLogged = true
@@ -48,6 +49,10 @@ import SwiftData
     try context.save()
     SmartLogging.prepare(item, context: context)
     try verify(first.weight == 0, "check 50")
+    try verify(item.currentSet?.id == first.id && item.completedSetCount == 1, "Warm-up complete")
+    item.isSkipped = true
+    try verify(item.currentSet == nil && item.completedSetCount == 1, "Skip leaves progress unchanged")
+    item.isSkipped = false
     first.weight = 50
     first.reps = 12
     warmup.completedAt = now
@@ -55,6 +60,8 @@ import SwiftData
     first.isLogged = true
     SmartLogging.prepare(item, context: context)
     try verify(second.weight == 50 && second.reps == 12 && !second.isLogged, "check 55")
+    try verify(item.currentSet?.id == second.id && item.completedSetCount == 2, "Advance once")
+    try verify(WatchWorkoutBridge.step(item, unit: .kg)?.id == second.id, "Phone and Watch agree")
     second.fillableFields = 1
     second.reps = 8
     SmartLogging.prepare(item, context: context)
@@ -65,14 +72,18 @@ import SwiftData
     try verify(second.weight == 0, "check 63")
     let prior = WatchWorkoutBridge.snapshot(session: active, templates: [], latest: nil)
     guard let original = prior.step else { throw CocoaError(.fileReadUnknown) }
-    let action = WatchAction.log(session: active.id, original: original, weight: 0, reps: 8, unit: prior.unit)
+    let emptyLoad = WatchAction.log(session: active.id, original: original, weight: 0, reps: 8, unit: prior.unit)
+    let rejected = try WatchWorkoutBridge.apply(emptyLoad, in: context, now: now, notify: false)
+    try verify(original.requiredLoad == true && rejected == nil && !second.isLogged, "Bench Press requires load")
+    let action = WatchAction.log(session: active.id, original: original, weight: 75, reps: 8, unit: prior.unit)
     let event = WatchRequest(id: UUID(), created: now.addingTimeInterval(2), action: action)
     let end = now.addingTimeInterval(10)
     let saved = try WatchWorkoutBridge.apply(action, in: context, now: end, notify: false, request: event)
-    try verify(saved?.lastWatchEvent == event.id && third.reps == 8 && third.weight == 0, "check 70")
+    try verify(saved?.lastWatchEvent == event.id && third.reps == 8 && third.weight == second.weight && second.weight > 0, "check 70")
     let duplicate = try WatchWorkoutBridge.apply(action, in: context, now: end, notify: false)
     try verify(duplicate == nil, "check 72")
-    let undo = WatchAction.undo(session: active.id, original: original, unit: prior.unit)
+    let logged = WatchWorkoutBridge.describe(second, unit: UserSettings.shared.weightUnit)
+    let undo = WatchAction.undo(session: active.id, original: logged, unit: prior.unit)
     _ = try WatchWorkoutBridge.apply(undo, in: context, now: end, notify: false)
     try verify(!second.isLogged, "check 75")
     let stale = try WatchWorkoutBridge.apply(action, in: context, now: end, notify: false)
@@ -81,7 +92,8 @@ import SwiftData
     try verify(active.isPaused, "check 79")
     _ = try WatchWorkoutBridge.apply(.resume(session: active.id, elapsed: active.duration), in: context, now: end, notify: false)
     try verify(!active.isPaused, "check 81")
-    let finish = WatchAction.finish(session: active.id, running: end, count: 2)
+    try verify(SessionStats(session: active).setCount == 1, "Only one working set remains after undo")
+    let finish = WatchAction.finish(session: active.id, running: end, count: 1)
     _ = try WatchWorkoutBridge.apply(finish, in: context, now: end, notify: false)
     try verify(active.isFinished && HealthOptions.category(active) == .strength, "check 84")
     let replay = try WatchWorkoutBridge.apply(finish, in: context, now: end, notify: false)

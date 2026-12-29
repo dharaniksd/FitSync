@@ -6,6 +6,8 @@ import UIKit
 /// Uses UIImageView which natively supports animated image sequences.
 
 struct GIFImageView: UIViewRepresentable {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var phase
     let url: URL
     var canvasColor: UIColor = .secondarySystemFill
     var contentMode: UIView.ContentMode = .scaleAspectFill
@@ -22,37 +24,56 @@ struct GIFImageView: UIViewRepresentable {
 
     func updateUIView(_ imageView: UIImageView, context: Context) {
         imageView.backgroundColor = canvasColor
-        // Avoid reloading if the same URL is already displayed
-        if context.coordinator.currentURL == url { return }
+        // A scene or motion change can switch the same URL between still and animated.
+        let thumbnail = isThumbnail || reduceMotion || phase != .active
+        if context.coordinator.currentURL == url, context.coordinator.still == thumbnail { return }
+        context.coordinator.task?.cancel()
+        context.coordinator.still = thumbnail
         context.coordinator.currentURL = url
-        imageView.image = nil
+        imageView.image = UIImage(systemName: "photo")
+        imageView.tintColor = .secondaryLabel
 
-        let thumbnail = isThumbnail
-        Task {
+        context.coordinator.task = Task {
             do {
-                let animatedImage: UIImage?
+                let remote: Data?
                 if url.isFileURL {
-                    animatedImage = try await Task.detached(priority: .userInitiated) {
-                        let data = try Data(contentsOf: url)
-                        return UIImage.animatedGIF(from: data, thumbnail: thumbnail)
-                    }.value
+                    remote = nil
                 } else {
-                    let (data, _) = try await URLSession.cachedImageSession.data(from: url)
-                    animatedImage = UIImage.animatedGIF(from: data)
+                    guard url.scheme?.lowercased() == "https", url.host != nil else { return }
+                    remote = try await URLSession.cachedImageSession.data(from: url).0
+                }
+                try Task.checkCancellation()
+                let decoder = Task.detached(priority: .userInitiated) {
+                    let data = try remote ?? Data(contentsOf: url)
+                    try Task.checkCancellation()
+                    return UIImage.animatedGIF(from: data, thumbnail: thumbnail)
+                }
+                let animatedImage = try await withTaskCancellationHandler {
+                    try await decoder.value
+                } onCancel: {
+                    decoder.cancel()
                 }
                 await MainActor.run {
-                    guard context.coordinator.currentURL == url else { return }
-                    imageView.image = animatedImage
+                    guard !Task.isCancelled, context.coordinator.currentURL == url else { return }
+                    imageView.image = animatedImage ?? UIImage(systemName: "photo")
                 }
             } catch {
-                // Silently fail – placeholder background is already visible
+                // Keep the placeholder if a remote resource is unavailable.
             }
         }
     }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
+    static func dismantleUIView(_ view: UIImageView, coordinator: Coordinator) {
+        coordinator.task?.cancel()
+        coordinator.currentURL = nil
+        view.image = nil
+    }
+
     final class Coordinator {
+        var still = false
+        var task: Task<Void, Never>?
         var currentURL: URL?
     }
 }
@@ -78,6 +99,7 @@ extension UIImage {
         var totalDuration: Double = 0
 
         for i in 0..<count {
+            guard !Task.isCancelled else { return nil }
             // Limit decoded frame memory for the 48-point list rows.
             let frame = thumbnail
                 ? CGImageSourceCreateThumbnailAtIndex(source, i, [
@@ -86,6 +108,7 @@ extension UIImage {
                 ] as CFDictionary)
                 : CGImageSourceCreateImageAtIndex(source, i, nil)
             guard let cgImage = frame else { continue }
+            if thumbnail { return UIImage(cgImage: cgImage) }
             images.append(UIImage(cgImage: cgImage))
             totalDuration += frameDuration(at: i, source: source)
         }

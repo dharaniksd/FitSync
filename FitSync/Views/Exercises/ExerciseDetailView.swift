@@ -20,13 +20,13 @@ struct ExerciseDetailView: View {
     }
 
     private var imageMedia: [ExerciseMedia] {
-        exercise.media
+        exercise.instructionalMedia
             .filter { $0.type == .remoteImage || $0.type == .localImage }
             .sorted { $0.order < $1.order }
     }
 
     private var videoMedia: [ExerciseMedia] {
-        exercise.media
+        exercise.instructionalMedia
             .filter { $0.type == .youtubeVideo }
             .sorted { $0.order < $1.order }
     }
@@ -50,6 +50,17 @@ struct ExerciseDetailView: View {
                             VStack(alignment: .leading) {
                                 Text(move.name)
                                 Text(move.equipment).font(.footnote)
+                                if move.tracking != exercise.tracking {
+                                    Text("Different tracking · Review measurements").font(.caption)
+                                } else if move.primaryMuscle == exercise.primaryMuscle && move.equipment != exercise.equipment {
+                                    Text("Equipment alternative").font(.caption)
+                                } else if let current = BundledLibrary.movements[exercise.id],
+                                          let alternative = BundledLibrary.movements[move.id],
+                                          current.level != alternative.level {
+                                    Text(alternative.level < current.level ? "Lower difficulty" : "Higher difficulty").font(.caption)
+                                } else {
+                                    Text("Related variation").font(.caption)
+                                }
                             }
                         }
                     }
@@ -59,7 +70,7 @@ struct ExerciseDetailView: View {
                 VStack(alignment: .leading, spacing: Performance.Space.xs) {
                     Text(exercise.name).font(Performance.TypeStyle.title)
                         .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
-                    Label(exercise.isCardio ? String(localized: "Timed") : exercise.exerciseType.displayName, systemImage: exercise.isCardio ? "timer" : exercise.exerciseType.systemImage)
+                    Label(exercise.tracking.category.capitalized, systemImage: exercise.isCardio ? "timer" : exercise.exerciseType.systemImage)
                         .font(.headline).foregroundStyle(Performance.Ink.accentText)
                 }
             }
@@ -70,27 +81,30 @@ struct ExerciseDetailView: View {
             Section {
                 let demonstrations = exercise.demonstrationURLs
                 if !demonstrations.isEmpty || !imageMedia.isEmpty {
-                    TabView {
-                        ForEach(demonstrations, id: \.self) { url in
-                            GIFImageView(url: url, canvasColor: .white, contentMode: .scaleAspectFit)
-                                .accessibilityLabel("Demonstration of \(exercise.name)")
-                        }
-                        ForEach(imageMedia) { media in
-                            ExerciseDetailImageView(media: media)
-                        }
+                    DemonstrationPager(name: exercise.name, urls: demonstrations,
+                                       images: imageMedia, height: 300) { media in
+                        ExerciseDetailImageView(media: media)
                     }
-                    .tabViewStyle(.page)
-                    .indexViewStyle(.page(backgroundDisplayMode: .always))
-                    .frame(height: 300)
-                    .background(.white)
-                    .environment(\.colorScheme, .light)
                 } else {
+                    Text("General illustration · No demonstration attached").font(.caption)
                     ExerciseAnimationDetailView(exercise: exercise, height: 300)
                         .listRowInsets(EdgeInsets())
                 }
             }
             .listRowInsets(EdgeInsets())
 
+            Section("Tracking") {
+                FavoriteExerciseButton(id: exercise.id)
+                if exercise.isUserCreated {
+                    Label("Custom exercise", systemImage: "person")
+                }
+                if exercise.tracking.supports("assistance") {
+                    Text("Record the amount of assistance provided.")
+                }
+                if exercise.tracking.supports("perHand") {
+                    Text("Record the weight in one hand.")
+                }
+            }
             Section("Training history") { ExerciseHistoryCard(exercise: exercise) }
 
             // MARK: Info
@@ -102,12 +116,17 @@ struct ExerciseDetailView: View {
                     if !exercise.equipment.isEmpty {
                         LabeledContent("Equipment", value: exercise.equipment)
                     }
-                    if exercise.isCardio {
-                        LabeledContent("Tracked As") {
-                            Text("Duration + Level")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                        }
+                    LabeledContent("Tracked As") {
+                        Text(exercise.tracking.required.map { field in
+                            switch field {
+                            case "external", "assistance", "perHand": exercise.tracking.loadLabel
+                            case "reps": String(localized: "Repetitions")
+                            case "duration": String(localized: "Duration")
+                            case "hold": String(localized: "Hold")
+                            case "distance": String(localized: "Distance")
+                            default: field
+                            }
+                        }.joined(separator: " · "))
                     }
                 }
             }
@@ -118,6 +137,14 @@ struct ExerciseDetailView: View {
                     Text(exercise.instructions)
                         .font(.body)
                         .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+
+            if !exercise.isUserCreated && exercise.name != "Standing Hamstring Hinge" {
+                if exercise.tracking.supports("hold") {
+                    Text("Breathe steadily during the hold. End the interval when you can no longer maintain the starting position.")
+                } else if exercise.tracking.category == "strength" && exercise.tracking.supports("reps") {
+                    Text("Use a range you can control. Avoid using momentum to finish a repetition.")
                 }
             }
 
@@ -135,7 +162,7 @@ struct ExerciseDetailView: View {
             if !videoMedia.isEmpty {
                 Section("Video Demo") {
                     ForEach(videoMedia) { media in
-                        YouTubePlayerView(videoId: media.value)
+                        DemonstrationVideo(media: media)
                             .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
                     }
                 }
@@ -248,11 +275,8 @@ struct ExerciseHistoryCard: View {
             if let (date, sets) = records.first {
                 Label("Last trained \(date, format: .dateTime.month().day().year())", systemImage: "clock.arrow.circlepath")
                     .font(.subheadline.bold())
-                if sets.contains(where: { $0.durationSeconds > 0 && $0.reps == 0 }) {
-                    ForEach(sets) { set in
-                        if let meters = set.distanceMeters { Text("\(meters) m") }
-                        Text("\(Duration.seconds(set.durationSeconds), format: .time(pattern: .minuteSecond)) · Level \(set.cardioLevel)")
-                    }
+                if !exercise.tracking.volume || exercise.tracking.supports("side") {
+                    ForEach(sets) { set in Text(set.measurementSummary(unit)) }
                 } else {
                     let working = sets.filter { $0.setType == .working }
                     let prior = records.dropFirst().first?.1.filter { $0.setType == .working } ?? []
@@ -308,8 +332,10 @@ struct ExerciseHistoryCard: View {
 
     private func apply(_ rows: [SetEntry], weights: [Double], reps: [Int]? = nil) {
         for (index, row) in rows.enumerated() where !row.isLogged && weights.indices.contains(index) {
-            row.weight = weights[index]
-            if let reps { row.reps = reps[index] }
+            guard let mask = row.fillableFields, let rules = row.sessionExercise?.tracking,
+                  !rules.supports("side") else { continue }
+            if rules.volume && mask & SmartLogging.load != 0 { row.weight = weights[index] }
+            if rules.supports("reps"), mask & SmartLogging.reps != 0, let reps, reps.indices.contains(index) { row.reps = reps[index] }
         }
         do { try context.save() } catch { saveFailed = true }
     }
@@ -326,5 +352,112 @@ enum LoadProgression {
         guard min(set.reps, prior.reps) >= goal, max(set.rpe, prior.rpe) < 9,
               step <= kg * 0.1 else { return kg }
         return kg + step
+    }
+}
+
+struct DemonstrationPager<MediaImage: View>: View {
+    let name: String
+    let urls: [URL]
+    let images: [ExerciseMedia]
+    let height: CGFloat
+    let image: (ExerciseMedia) -> MediaImage
+    @State private var selection = 0
+    @State private var visible = false
+
+    private var requiresDisclosure: Bool {
+        if urls.indices.contains(selection) {
+            return MediaProvenance.lookup("bundled:" + urls[selection].lastPathComponent).requiresDisclosure
+        }
+        let index = selection - urls.count
+        guard images.indices.contains(index) else { return false }
+        let media = images[index]
+        return media.provenance.requiresDisclosure
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            TabView(selection: $selection) {
+                ForEach(Array(urls.enumerated()), id: \.element) { index, url in
+                    GIFImageView(url: url, canvasColor: .white, contentMode: .scaleAspectFit,
+                                 isThumbnail: !visible || selection != index)
+                        .accessibilityLabel("Demonstration of \(name)")
+                        .tag(index)
+                }
+                ForEach(Array(images.enumerated()), id: \.element.id) { index, media in
+                    ZStack {
+                        if visible && selection == urls.count + index { image(media) }
+                    }
+                    .tag(urls.count + index)
+                }
+            }
+            .onAppear { visible = true }
+            .onDisappear { visible = false }
+            .tabViewStyle(.page)
+            .indexViewStyle(.page(backgroundDisplayMode: .always))
+            .frame(height: height)
+            .background(.white)
+            .environment(\.colorScheme, .light)
+            .onChange(of: urls.count + images.count) { _, count in
+                if selection >= count { selection = 0 }
+            }
+            if requiresDisclosure { DemonstrationDisclosure() }
+        }
+    }
+}
+
+struct DemonstrationVideo: View {
+    let media: ExerciseMedia
+
+    var body: some View {
+        VStack(spacing: 0) {
+            YouTubePlayerView(videoId: media.value)
+            if media.provenance.requiresDisclosure { DemonstrationDisclosure() }
+        }
+    }
+}
+
+private struct DemonstrationDisclosure: View {
+    @State private var showingDisclosure = false
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Label("AI-generated demonstration", systemImage: "sparkles")
+                .fixedSize(horizontal: false, vertical: true)
+            Button {
+                showingDisclosure = true
+            } label: {
+                Image(systemName: "info.circle")
+                    .font(.body)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Show AI Content Disclosure")
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, 8)
+        .sheet(isPresented: $showingDisclosure) {
+            NavigationStack {
+                AIContentDisclosureView()
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { showingDisclosure = false }
+                        }
+                    }
+            }
+        }
+    }
+}
+
+struct AIContentDisclosureView: View {
+    var body: some View {
+        ScrollView {
+            Text("Some exercise demonstrations in FitSync are AI-generated. They are intended for illustrative fitness guidance and may not perfectly represent correct exercise technique. Always use appropriate form and seek professional guidance when necessary.")
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(Performance.Space.md)
+        }
+        .navigationTitle("AI Content Disclosure")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }

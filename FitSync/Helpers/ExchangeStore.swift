@@ -34,7 +34,11 @@ extension FitExchange {
 
         func match(_ ref: Reference) -> Choice {
             let hits = candidates(ref).filter { exercise in
-                if ref.id == exercise.id { return ref.type == nil || ref.type == exercise.exerciseType }
+                if ref.id == exercise.id {
+                    // v1 encoded all interval prescriptions as cardio, including mobility.
+                    return ref.type == nil || ref.type == exercise.exerciseType ||
+                        (!exercise.isUserCreated && exercise.tracking.category != "cardio" && exercise.tracking.duration)
+                }
                 if ExerciseRegistry.redirects[ref.name] == exercise.name,
                    ExerciseRegistry.originalEquipment[ref.name] == ref.equipment,
                    ExerciseRegistry.originalEquipment[exercise.name] == exercise.equipment {
@@ -64,7 +68,7 @@ extension FitExchange {
         func reference(_ exercise: Exercise, details: Bool = false) -> Reference {
             Reference(id: exercise.id, name: exercise.name, muscle: exercise.primaryMuscle,
                       equipment: exercise.equipment, type: exercise.exerciseType,
-                      instructions: details ? exercise.instructions : nil)
+                      instructions: details ? exercise.instructions : nil, tracking: exercise.tracking, measurementUnits: exercise.tracking.units)
         }
 
         func plan(_ plan: WorkoutPlan, units: WeightUnit = .kg) -> Plan {
@@ -100,7 +104,9 @@ extension FitExchange {
         func template(_ template: WorkoutTemplate) throws -> Template {
             Template(title: template.title, items: try template.sortedItems.map { item in
                 guard let exercise = item.exercise else { throw ExchangeError("Repair the missing exercise in \(template.title).") }
-                return Item(exercise: reference(exercise), sets: item.defaultSets, reps: item.targetSeconds != nil || item.perSide == true ? item.targetLabel : String(item.defaultReps), restSeconds: item.restSeconds)
+                let target = item.targetSeconds.map { "\($0) sec" } ?? String(item.defaultReps)
+                return Item(exercise: reference(exercise), sets: item.defaultSets,
+                            reps: target + (item.perSide == true ? " each side" : ""), restSeconds: item.restSeconds)
             })
         }
     }
@@ -147,6 +153,10 @@ extension FitExchange {
                     if type == .plans, catalog.library.filter({ $0.name.caseInsensitiveCompare(exercise.name) == .orderedSame }).count != 1 {
                         throw ExchangeError("The workout launcher needs a unique exercise name. Replace or skip \(exercise.name).")
                     }
+                    guard ref.tracking == nil || ref.tracking == exercise.tracking,
+                          ref.measurementUnits == nil || ref.measurementUnits == exercise.tracking.units else {
+                        throw ExchangeError("Review tracking fields and units for \(exercise.name). They conflict with the library.")
+                    }
                     resolved[ref] = exercise
                 case .create:
                     guard catalog.candidates(ref).isEmpty, added.insert(ExerciseRegistry.key(ref.name)).inserted else {
@@ -155,10 +165,24 @@ extension FitExchange {
                     let exercise = Exercise(id: ref.id ?? UUID(), name: ref.name, primaryMuscle: ref.muscle ?? "",
                                             equipment: ref.equipment ?? "", instructions: ref.instructions ?? "",
                                             isUserCreated: true, exerciseType: ref.type ?? .strength)
+                    guard ref.tracking == nil || ref.tracking == exercise.tracking,
+                          ref.measurementUnits == nil || ref.measurementUnits == exercise.tracking.units else {
+                        throw ExchangeError("Unsupported custom tracking for \(ref.name). Review the exercise type.")
+                    }
                     guard !resolved.values.contains(where: { $0.id == exercise.id }) else { throw ExchangeError("Duplicate exercise ID.") }
                     context.insert(exercise)
                     resolved[ref] = exercise
                     saved.append(exercise.name)
+                }
+            }
+            for item in items {
+                guard let exercise = resolved[item.exercise] else { continue }
+                let rules = exercise.tracking
+                if (type == .templates && rules.timed != item.reps.contains(" sec")) ||
+                    (item.weight != nil && !rules.load) ||
+                    (item.reps.hasSuffix("m") && !rules.supports("distance")) ||
+                    (item.reps.contains("each side") && !rules.supports("side") && !exercise.isUserCreated) {
+                    throw ExchangeError("Review targets for \(exercise.name). Supported fields: \((rules.required + rules.optional).joined(separator: ", ")).")
                 }
             }
             for source in payload.templates ?? [] {
@@ -167,7 +191,7 @@ extension FitExchange {
                 for item in source.items {
                     guard let exercise = resolved[item.exercise], let reps = Int(item.reps.prefix(while: { $0.isNumber })) else { continue }
                     let row = TemplateItem(order: template.items.count, defaultSets: item.sets, defaultReps: reps)
-                    if item.reps.hasSuffix(" sec") {
+                    if item.reps.contains(" sec") {
                         row.targetSeconds = reps
                         row.defaultReps = 0
                     }

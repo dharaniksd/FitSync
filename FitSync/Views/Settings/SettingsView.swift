@@ -914,13 +914,17 @@ struct FitnessProfileEditor: View {
                 }
                 TextField("Display name", text: $draft.name)
                     .textContentType(.nickname).performanceInput("Display name")
-                TextField("Email (optional)", text: optionalText(\.email))
-                    .textContentType(.emailAddress)
-                    .keyboardType(.emailAddress)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled().performanceInput("Email", symbol: "envelope")
-                if !emailValid {
-                    Text("Enter a valid email address.").foregroundStyle(.red)
+                if draft.email != nil {
+                    TextField("Saved email (optional)", text: optionalText(\.email))
+                        .textContentType(.emailAddress)
+                        .keyboardType(.emailAddress)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled().performanceInput("Email", symbol: "envelope")
+                    Text("Saved with your local profile. You can clear it. No account is required.")
+                        .font(.footnote)
+                    if !emailValid {
+                        Text("Enter a valid email address.").foregroundStyle(.red)
+                    }
                 }
             }
             birthdayRow
@@ -1266,6 +1270,8 @@ struct SettingsView: View {
     @State private var settings = UserSettings.shared
     @State private var notifications = NotificationManager.shared
     @State private var showResetAlert = false
+    @State private var confirmExportRemoval = false
+    @State private var exportRemovalMessage: String?
     @State private var exportFileURL: URL?
     @State private var showShareSheet = false
     @State private var showExportFormatPicker = false
@@ -1332,7 +1338,7 @@ struct SettingsView: View {
                 settings.resetAll()
             }
         } message: {
-            Text("This resets app settings and current bodyweight. Your fitness profile, weekly target and workout history will be kept.")
+            Text("This resets app settings and current bodyweight. Your fitness profile, weekly target, workout history, earned awards and XP will be kept.")
         }
         .alert("Export Failed", isPresented: $showExportError) {
             Button("OK") {}
@@ -1503,6 +1509,25 @@ struct SettingsView: View {
                 .font(.footnote)
                 .foregroundStyle(.secondary)
 
+            Button("Clear Temporary Workout Exports", role: .destructive) {
+                confirmExportRemoval = true
+            }
+            .disabled(isExporting || showShareSheet)
+            .confirmationDialog("Clear temporary JSON and CSV files?", isPresented: $confirmExportRemoval, titleVisibility: .visible) {
+                Button("Clear Temporary Files", role: .destructive) {
+                    do {
+                        try WorkoutDataExporter.clearTemporaryExports()
+                        exportFileURL = nil
+                        exportRemovalMessage = String(localized: "Temporary workout exports cleared.")
+                    } catch {
+                        exportRemovalMessage = String(localized: "Some files could not be cleared. Unlock your device and try again.")
+                    }
+                }
+            } message: {
+                Text("This keeps workout history, recovery backups, and copies saved or shared elsewhere.")
+            }
+            if let exportRemovalMessage { Text(exportRemovalMessage) }
+
             Button("Reset All Settings", role: .destructive) {
                 showResetAlert = true
             }
@@ -1524,11 +1549,19 @@ struct SettingsView: View {
         }
 
         Section("Privacy") {
+            Text("Review progress before sharing. Workout backups may include notes and Health identifiers. Deleting a workout does not erase exported files, recipient copies or earlier recovery backups.")
+                .accessibilityIdentifier("privacy.sharing")
             infoRow(icon: "hand.raised.fill", color: .green, title: "Your data stays with you",
-                    detail: "FitSync does not collect, transmit, or share any personal data. No account or internet connection is required.")
+                    detail: "Workouts and profile data are stored locally. A paired Watch receives workout details. Widgets use weekly totals and workout timing. Manage Health access in Settings. Online media can contact its provider.")
         }
 
         Section("About") {
+            NavigationLink {
+                AIContentDisclosureView()
+            } label: {
+                Label("AI Content Disclosure", systemImage: "sparkles")
+            }
+
             HStack {
                 Label("Author", systemImage: "person.crop.circle")
                 Spacer()
@@ -1599,7 +1632,7 @@ struct SettingsView: View {
                 }
             } catch {
                 await MainActor.run {
-                    exportError = error.localizedDescription
+                    exportError = String(localized: "Unlock your device, check available space and try exporting again.")
                     isExporting = false
                     showExportError = true
                 }
@@ -1637,7 +1670,15 @@ private struct WorkoutRestoreButton: View {
                 defer { if scoped { url.stopAccessingSecurityScopedResource() } }
                 let decoder = JSONDecoder()
                 decoder.dateDecodingStrategy = .iso8601
-                backup = try decoder.decode(ExportedData.self, from: Data(contentsOf: url))
+                let handle = try FileHandle(forReadingFrom: url)
+                defer { try? handle.close() }
+                let limit = 64 * 1024 * 1024
+                guard let data = try handle.read(upToCount: limit + 1), data.count <= limit else {
+                    throw CocoaError(.fileReadTooLarge)
+                }
+                let candidate = try decoder.decode(ExportedData.self, from: data)
+                try candidate.validateHeader()
+                backup = candidate
             } catch {
                 message = String(localized: "Couldn’t read this file. Choose a FitSync JSON backup available in Files.")
             }
@@ -1655,7 +1696,7 @@ private struct WorkoutRestoreButton: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: { data in
-            Text("Completed workouts in backup: \(data.workouts.filter(\.isFinished).count). Matching plans also recover manual completions and skips. Existing workouts and unfinished sessions will be skipped.")
+            Text("Completed workouts in backup: \(data.workouts.filter(\.isFinished).count). Matching plans also recover manual completions and skips. Existing workouts and unfinished sessions will be skipped. This does not restore your profile, full library or awards.")
         }
         .alert("Workout Restore", isPresented: Binding(
             get: { message != nil }, set: { if !$0 { message = nil } }

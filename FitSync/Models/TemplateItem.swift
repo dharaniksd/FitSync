@@ -13,7 +13,7 @@ final class TemplateItem {
 
     var targetLabel: String {
         if let targetSeconds { return "\(targetSeconds) sec" }
-        if exercise?.isCardio == true { return String(localized: "Legacy target \(defaultReps) · confirm unit") }
+        if exercise?.tracking.supports("reps") == false { return String(localized: "Legacy target \(defaultReps) · confirm unit") }
         return perSide == true ? "\(defaultReps) each side" : "\(defaultReps) reps"
     }
 

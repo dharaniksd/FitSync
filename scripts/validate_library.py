@@ -3,6 +3,15 @@ from check_registry import *
 import math
 data = json.loads(read('FitSync/WorkoutLibrary.json'))
 assert data['version'] == 2
+from tracking import audit
+profiles = audit(data)
+for profile in profiles.values():
+    required, optional = map(set, (profile['required'], profile['optional']))
+    assert required and not required & optional
+    assert required | optional <= {'external','added','assistance','perHand','reps','duration','distance','hold','side','level'}
+    if profile['category'] in ('mobility','stretch'):
+        assert not {'distance','level'} & (required | optional)
+
 def indexed(kind):
     records = data[kind]
     result = {x['id']:x for x in records}
@@ -55,5 +64,29 @@ groups={}
 for n in sorted(ids):groups.setdefault(families.get(key(n),key(n)),[]).append(n)
 for m in moves.values():groups.setdefault(m['family'],[]).append(m['name'])
 shared={k:v for k,v in groups.items() if len(v)>1}
-(docs/'EXERCISE_FAMILIES.md').write_text('# Exercise families\n\nFamily membership helps browsing. Records remain keyed by exercise UUID. Some groups describe a training activity rather than an interchangeable technique.\n\n'+''.join(f'- {k} — {", ".join(v)}\n' for k,v in sorted(shared.items())))
+if __name__ == "__main__":
+    (docs/'EXERCISE_FAMILIES.md').write_text('# Exercise families\n\nFamily membership helps browsing. Records remain keyed by exercise UUID. Some groups describe a training activity rather than an interchangeable technique.\n\n'+''.join(f'- {k} — {", ".join(v)}\n' for k,v in sorted(shared.items())))
 print('Validated',len(all_names),'movements,',len(sessions)+8,'sessions,',len(plans)+9,'plans,',len(groups),'family keys,',len(shared),'multi-member families,',sum(map(len,shared.values())),'related movements')
+
+# M4 cross-checks use reviewed vocabulary, never inferred groups or automatic merges.
+assert set(families) <= {key(n) for n in ids}, 'ERROR unknown family member'
+assert all(f.strip() for f in families.values()), 'ERROR empty family'
+assert all(key(n) == resolve(n) for n in all_names), 'ERROR alias shadows a canonical name'
+assert all(resolve(alias) == key(target) for alias, target in aliases.items())
+gear = set(re.findall(r'case \w+ = "([^"]+)"', read('FitSync/Helpers/UserSettings.swift')
+                      .split('enum Equipment:')[1].split('}')[0]))
+gear.update({'Battle ropes', 'Box', 'Chair', 'Cones', 'Foam roller', 'Medicine ball', 'Pull-up bar',
+             'Stability ball', 'Suspension trainer', 'Trap bar', 'Wall'})
+muscles = set(re.findall(r'case \w+\s*= "([^"]+)"', read('FitSync/Views/Exercises/MuscleMapView.swift')
+                         .split('enum MuscleGroup:')[1].split('static func groups')[0]))
+muscles.update({'Adductors', 'Back', 'Cardio', 'Core', 'Flexibility', 'Plyometric', 'Quads', 'Trapezius'})
+for m in moves.values():
+    assert set(m['gear']) <= gear, 'ERROR equipment ' + m['name']
+    assert set([m['muscle']] + m['secondary']) <= muscles, 'ERROR muscle ' + m['name']
+    assert m['muscle'] not in m['secondary'], 'ERROR overlapping muscle roles'
+for profile in profiles.values():
+    fields = profile['required'] + profile['optional']
+    assert len(fields) == len(set(fields)) and 'side' not in profile['required']
+    assert len(set(fields) & {'added','external','perHand','assistance'}) <= 1
+    assert not {'hold','duration'} <= set(fields)
+print('INFO canonical names, alias targets, family keys, expansion equipment, muscle roles and tracking checked')

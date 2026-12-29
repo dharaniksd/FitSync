@@ -150,18 +150,8 @@ struct TodayView: View {
 
     private func startSession(populate: (WorkoutSession) -> Void) {
         do {
-            if let existing = try WorkoutSession.unfinished(in: context) {
-                openWorkout(existing, existing: true)
-                return
-            }
-
-            let session = WorkoutSession()
-            try context.transaction {
-                context.insert(session)
-                populate(session)
-                session.currentExerciseID = session.sortedExercises.first?.id
-            }
-            openWorkout(session, existing: false)
+            let result = try WorkoutLog.start(in: context, populate: populate)
+            openWorkout(result.session, existing: result.existing)
         } catch {
             startFailed = true
         }
@@ -169,14 +159,15 @@ struct TodayView: View {
 
     private func populate(_ session: WorkoutSession, from day: PhaseThreeDay?, library: [Exercise]) {
         for (order, movement) in (day?.exercises ?? []).enumerated() {
-            // The session editor uses cardio entries for all duration-based sets.
-            let timed = movement.seconds > 0
+            let name = movement.name == "Incline Treadmill" ? "Incline Treadmill Walk" : movement.name
             let exercise: Exercise
-            if let existing = ExerciseRegistry.resolve(movement.name == "Incline Treadmill" ? "Incline Treadmill Walk" : movement.name, in: library) {
+            if let existing = ExerciseRegistry.resolve(name, in: library) {
                 exercise = existing
             } else {
-                exercise = Exercise(name: movement.name, primaryMuscle: movement.muscle,
-                                    exerciseType: timed ? .cardio : .strength)
+                // An unresolved collision is never permission to create another exercise.
+                guard !library.contains(where: { ExerciseRegistry.key($0.name) == ExerciseRegistry.key(name) }) else { continue }
+                exercise = Exercise(name: name, primaryMuscle: movement.muscle,
+                                    exerciseType: movement.muscle == "Cardio" ? .cardio : .strength)
                 context.insert(exercise)
             }
             let item = SessionExercise(order: order, exerciseNotes: movement.target)
@@ -185,6 +176,7 @@ struct TodayView: View {
             context.insert(item)
             for number in 1...movement.sets {
                 let entry = SetEntry(setNumber: number, reps: movement.reps, durationSeconds: movement.seconds)
+                entry.fillableFields = SmartLogging.load | SmartLogging.level
                 entry.sessionExercise = item
                 context.insert(entry)
             }
@@ -210,15 +202,18 @@ enum TemplateWorkout {
             context.insert(se)
             guard item.defaultSets > 0 else { continue }
             se.plannedRestSeconds = item.restSeconds
-            let legacyTime = item.targetSeconds == nil && exercise.isCardio && item.defaultReps > 0
-            if legacyTime {
+            let legacyTime = item.targetSeconds == nil && !exercise.tracking.supports("reps") && item.defaultReps > 0
+            if let seconds = item.targetSeconds, !exercise.tracking.duration {
+                se.exerciseNotes = String(localized: "Original target · \(seconds) s. Review the applicable measurements.")
+            } else if legacyTime {
                 se.exerciseNotes = String(localized: "Legacy target \(item.defaultReps). Confirm its unit and enter elapsed time.")
             } else if item.perSide == true {
                 se.exerciseNotes = String(localized: "Log the repetitions completed on each side.")
             }
             for i in 1...item.defaultSets {
-                let entry = SetEntry(setNumber: i, reps: legacyTime ? 0 : item.defaultReps, weight: 0, durationSeconds: item.targetSeconds ?? 0)
+                let entry = SetEntry(setNumber: i, reps: legacyTime ? 0 : item.defaultReps, weight: 0, durationSeconds: exercise.tracking.duration ? item.targetSeconds ?? 0 : 0)
                 entry.fillableFields = SmartLogging.load | SmartLogging.level
+                if item.targetSeconds != nil && exercise.tracking.supports("reps") { entry.fillableFields = (entry.fillableFields ?? 0) | SmartLogging.reps }
                 if item.targetSeconds == nil && !legacyTime {
                     entry.fillableFields = (entry.fillableFields ?? 0) | SmartLogging.duration
                 }
