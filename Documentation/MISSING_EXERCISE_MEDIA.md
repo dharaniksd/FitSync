@@ -1,0 +1,228 @@
+# Missing bundled demonstrations
+
+Inventory by normalized filename. Remote links do not count. No new stills or GIFs supplied. Verify movement and equipment before adding assets.
+
+- Badminton — male, female
+- Basketball — male, female
+- Football (Soccer) — male, female
+- Tennis — male, female
+- Bodyweight Squat — male, female
+- Sumo Squat — male, female
+- Chair Squat — male, female
+- Sit to Stand — male, female
+- Wall Sit — male, female
+- Goblet Squat — male, female
+- Dumbbell Squat — male, female
+- Barbell Front Squat — male, female
+- Zercher Squat — male, female
+- Box Squat — male, female
+- Reverse Lunge — male, female
+- Lateral Lunge — male, female
+- Split Squat — male, female
+- Curtsy Lunge — male, female
+- Walking Lunge — male, female
+- Cossack Squat — male, female
+- Dumbbell Reverse Lunge — male, female
+- Dumbbell Split Squat — male, female
+- Dumbbell Lateral Lunge — male, female
+- Step-Up — male, female
+- Lateral Step-Up — male, female
+- Dumbbell Step-Up — male, female
+- Sumo Deadlift — male, female
+- Barbell Rack Pull — male, female
+- Trap Bar Deadlift — male, female
+- Dumbbell Romanian Deadlift — male, female
+- Dumbbell Deadlift — male, female
+- Single-Leg Romanian Deadlift — male, female
+- Kickstand Deadlift — male, female
+- Kettlebell Deadlift — male, female
+- Single-Leg Glute Bridge — male, female
+- Glute Bridge March — male, female
+- Donkey Kick — male, female
+- Fire Hydrant — male, female
+- Side-Lying Hip Abduction — male, female
+- Clamshell — male, female
+- Side-Lying Hip Adduction — male, female
+- Hamstring Walkout — male, female
+- Stability Ball Leg Curl — male, female
+- Hip Abduction Machine — male, female
+- Glute Drive Machine — male, female
+- Hip Adduction Machine — male, female
+- Leg Press Calf Raise — male, female
+- Supported Heel Raise — male, female
+- Seated Heel Raise — male, female
+- Seated Toe Raise — male, female
+- Knee Push-Up — male, female
+- Wall Push-Up — male, female
+- Incline Push-Up — male, female
+- Decline Push-Up — male, female
+- Diamond Push-Up — male, female
+- Wide Push-Up — male, female
+- Scapular Push-Up — male, female
+- Pike Push-Up — male, female
+- Dumbbell Bench Press — male, female
+- Dumbbell Squeeze Press — male, female
+- Dumbbell Floor Press — male, female
+- Standing Cable Chest Press — male, female
+- Low Cable Fly — male, female
+- High Cable Fly — male, female
+- Chin-Up — male, female
+- Neutral-Grip Pull-Up — male, female
+- Wide-Grip Pull-Up — male, female
+- Scapular Pull-Up — male, female
+- Band-Assisted Pull-Up — male, female
+- Suspension Row — male, female
+- Suspension Chest Press — male, female
+- Suspension Squat — male, female
+- Bent-Over Dumbbell Row — male, female
+- Chest-Supported Dumbbell Row — male, female
+- Dumbbell Pullover — male, female
+- Chest-Supported Machine Row — male, female
+- Machine High Row — male, female
+- Straight-Arm Pulldown — male, female
+- Underhand Pulldown — male, female
+- Single-Arm Cable Row — male, female
+- Machine Shoulder Press — male, female
+- Machine Lateral Raise — male, female
+- Side-Lying External Rotation — male, female
+- Dumbbell Scaption — male, female
+- Dumbbell Cuban Rotation — male, female
+- Barbell Shrug — male, female
+- Zottman Curl — male, female
+- Cross-Body Hammer Curl — male, female
+- Reverse Barbell Curl — male, female
+- Wrist Curl — male, female
+- Reverse Wrist Curl — male, female
+- Suitcase Carry — male, female
+- Farmer Hold — male, female
+- Cable Overhead Extension — male, female
+- Reverse-Grip Pushdown — male, female
+- Machine Triceps Extension — male, female
+- Machine Biceps Curl — male, female
+- Knee Plank — male, female
+- High Plank — male, female
+- Side Plank — male, female
+- Plank Shoulder Tap — male, female
+- Plank Knee Drive — male, female
+- Dead Bug — male, female
+- Bird Dog — male, female
+- Heel Slide — male, female
+- Supine Toe Tap — male, female
+- Reverse Crunch — male, female
+- Bent-Knee Curl-Up — male, female
+- Heel Touch — male, female
+- Standing Cross Crunch — male, female
+- Prone Back Extension — male, female
+- Hollow Hold — male, female
+- Bear Hover — male, female
+- Cable Wood Chop — male, female
+- Cable Lift — male, female
+- Cable Pallof Press — male, female
+- Stability Ball Rollout — male, female
+- Stability Ball Crunch — male, female
+- Band Row — male, female
+- Band Pull-Apart — male, female
+- Band Lat Pulldown — male, female
+- Band Chest Press — male, female
+- Band Shoulder Press — male, female
+- Band Lateral Raise — male, female
+- Band External Rotation — male, female
+- Band Curl — male, female
+- Band Pressdown — male, female
+- Band Side Step — male, female
+- Band Kickback — male, female
+- Band Bridge — male, female
+- Band Squat — male, female
+- Band Good Morning — male, female
+- Band Pallof Press — male, female
+- Kettlebell Goblet Squat — male, female
+- Kettlebell Row — male, female
+- Kettlebell Strict Press — male, female
+- Kettlebell Halo — male, female
+- Kettlebell Rack Carry — male, female
+- Seated March — male, female
+- Seated Knee Extension — male, female
+- Seated Arm Circles — male, female
+- Seated Overhead Reach — male, female
+- Seated Punches — male, female
+- Seated Trunk Turn — male, female
+- Seated Side Bend — male, female
+- Seated Pelvic Tilt — male, female
+- Supported Single-Leg Stand — male, female
+- Supported Weight Shift — male, female
+- Supported Hip Extension — male, female
+- Supported Hip Abduction — male, female
+- Supported Tandem Stand — male, female
+- Seated Ankle Circles — male, female
+- Wall Slide — male, female
+- Wall Angel — male, female
+- Wall Calf Stretch — male, female
+- Ankle Rock — male, female
+- Arm Circles — male, female
+- Shoulder Rolls — male, female
+- Shoulder Cross-Body Stretch — male, female
+- Overhead Triceps Stretch — male, female
+- Chest Opener Stretch — male, female
+- Cat-Cow Stretch — male, female
+- Child's Pose — male, female
+- Thoracic Spine Rotation — male, female
+- Open Book — male, female
+- Thread the Needle — male, female
+- Standing Torso Rotation — male, female
+- Hip Circles — male, female
+- Supine Figure Four — male, female
+- Hip Switches — male, female
+- Pigeon Pose — male, female
+- Deep Squat Hold — male, female
+- Hamstring Stretch — male, female
+- Standing Hamstring Hinge — male, female
+- Hip Flexor Stretch — male, female
+- Standing Hip Flexor Stretch — male, female
+- Butterfly Stretch — male, female
+- Adductor Rock Back — male, female
+- World's Greatest Stretch — male, female
+- Sun Salutation A — male, female
+- Warrior I Pose — male, female
+- Downward Dog — male, female
+- Inchworm — male, female
+- Foam Roll – Full Body — male, female
+- Quad Foam Roll — male, female
+- Upper Back Foam Roll — male, female
+- Tandem Walk — male, female
+- Clock Reach — male, female
+- Single-Leg Balance — male, female
+- Step Touch — male, female
+- Low-Impact Jack — male, female
+- Standing Knee Lift — male, female
+- Heel Dig — male, female
+- Shadow Boxing — male, female
+- Side Shuffle Walk — male, female
+- Fast Feet — male, female
+- Lateral Shuffle — male, female
+- Bear Crawl — male, female
+- Broad Jump — male, female
+- Pogo Jump — male, female
+- Lateral Bound — male, female
+- Reactive Jump — male, female
+- Tuck Jump — male, female
+- Single Leg Box Jump — male, female
+- Cone Drills (5-10-5) — male, female
+- Cone Weave — male, female
+- Med Ball Chest Pass — male, female
+- Medicine Ball Slam — male, female
+- Rotational Medicine Ball Throw — male, female
+- Battle Rope Waves — male, female
+- Power Clean — male, female
+- Hang Snatch — male, female
+- Rowing Machine Sprint — male, female
+- Treadmill Walk — male, female
+- Treadmill Run — male, female
+- Treadmill Run/Walk — male, female
+- Sprint 40m — male, female
+- Hill Running — male, female
+- Beach Volleyball — male, female
+- Pickleball — male, female
+- Water Walking — male, female
+- Recumbent Cycling — male, female
+- Standing Breathing — male, female
+- Seated Breathing — male, female

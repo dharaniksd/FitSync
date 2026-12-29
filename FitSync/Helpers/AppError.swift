@@ -68,7 +68,7 @@ actor ErrorManager {
             errorHistory.removeFirst()
         }
         Task {
-            await AppLogger.shared.log("Error captured: \(error.errorDescription ?? "Unknown")", level: .error)
+            await AppLogger.shared.log(.applicationError, level: .error)
         }
     }
 

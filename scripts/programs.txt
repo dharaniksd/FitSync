@@ -1,0 +1,78 @@
+My First Workout|Fitness|a1 a2
+First Four Weeks of Fitness|Fitness|a3 a4 a1
+Start with Support|Fitness|a5 a6
+Beginner Low Impact|Fitness|a7 a2 a8
+Wall and Floor-Free Basics|Fitness|a9 a10
+Walking Foundations|Endurance|h1 h2 h1
+Machine Foundations|Strength|b1 b2
+Machine Upper and Lower|Strength|b4 b3 b4
+Introduction to Free Weights|Strength|b5 b6
+Cables and Machines|Strength|b7 b8 b1
+Kettlebell Foundations|Strength|b9 b10
+Three-Day Full-Body Strength|Strength|c1 c2 c10
+Four-Day Upper and Lower|Strength|c3 c4 c5 c6
+Push Pull Legs|Muscle|c7 c8 c9
+Dumbbell Unilateral Strength|Strength|c11 c12
+Suspension Foundations|Strength|o1 o2
+Hybrid Strength and Endurance|Fitness|c1 h10 c2
+Advanced Strength|Strength|d1 d2 d3 d4
+Powerbuilding|Muscle|d5 c5 c6
+Olympic Lift Practice|Sport|d7 d8
+Advanced Pull and Carry|Strength|d9 d10 c11
+Powerlifting Foundations|Strength|d5 d6
+No Equipment Full Body|Fitness|e1 e2 e3
+Apartment Friendly|Fitness|e3 e4
+Standing Only|Fitness|e5 e6
+Floor Strength and Stability|Fitness|e7 e8
+Bodyweight Strength|Strength|e9 e10 e7
+Dumbbell Full Body|Strength|f6 b6
+Adjustable Dumbbell Upper and Lower|Strength|f1 f2 f1 f2
+Dumbbell Muscle Builder|Muscle|f3 f4 f5
+Dumbbell Control and Balance|Strength|f7 f9 f10
+Dumbbell Upper Specialization|Muscle|f3 f4 f8
+Resistance Band Full Body|Strength|g1 g2
+Band Upper and Lower|Strength|g3 g4 g3 g4
+Band Posture and Hips|Fitness|g5 g6
+No Anchor Band Training|Strength|g7 g8
+Walk and Strength|Weight|h2 a3 h3
+Low Impact Movement Habit|Weight|a7 e5 a8
+Gym Cardio and Strength|Weight|b1 h13 b2 h15
+Brisk Walking Routine|Weight|h2 h3 h4
+Home Activity Mix|Weight|e4 e1 e6
+Intermediate Hypertrophy|Muscle|c5 c6 c7 c9
+Upper Body Specialization|Muscle|o5 o6 c5
+Lower Body Specialization|Muscle|o7 o8
+Cable Muscle Builder|Muscle|o5 o6
+Core Strength|Strength|m1 m4 m7
+Core and Obliques|Strength|m2 m3
+Cable and Ball Stability|Strength|m5 m6
+Kettlebell Strength|Strength|o3 o4
+Beginner Run and Walk|Endurance|h5 h6 h5
+Running Preparation|Endurance|h6 h7 h8
+Cycling Endurance|Endurance|h9 h10 h9
+Rowing Endurance|Endurance|h11 h12 h11
+Low Impact Cardio|Endurance|h15 h16
+Indoor Walking Progression|Endurance|h13 h14
+Treadmill Running|Endurance|h17 h18
+Morning Mobility|Mobility|i1 i2 i1
+Full Body Flexibility|Mobility|i5 i6 i7
+Desk Worker Mobility|Mobility|i3 i4 i8
+Yoga Flow Practice|Mobility|i9 i10
+Foam Roller Recovery|Mobility|i11 i12
+Active Aging Foundations|Fitness|j9 j10
+Supported Balance|Fitness|j7 j8
+Active Aging Strength|Strength|b5 f1 f2
+Chair Based Fitness|Fitness|j1 j2 j3
+Seated Coordination|Fitness|j4 j5
+Seated Upper Body|Fitness|j6 j2 n10
+Short Daily Practice|Fitness|k1 k2 k3 k4
+Office Breaks|Fitness|k7 k8 i3
+Weekend Strength|Strength|f1 f2
+Off Season Conditioning|Sport|l7 l9 l8
+Speed and Agility|Sport|l1 l2
+Explosive Power|Sport|l3 l4
+Athletic Strength and Conditioning|Sport|l5 l6 l10
+Gentle Return to Exercise|Fitness|a1 i4
+Returning to Strength|Strength|a3 m8
+Hotel Room Workout|Fitness|k5 k6 k3
+Minimal Equipment Travel|Fitness|g7 k3 g8

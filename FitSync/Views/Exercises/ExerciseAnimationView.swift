@@ -27,6 +27,13 @@ private struct AnimationConfig {
     let animation: (CGFloat) -> AnyView
 
     static func config(for exercise: Exercise) -> AnimationConfig {
+        if BundledLibrary.movements[exercise.id] != nil {
+            return AnimationConfig(background: AnyShapeStyle(Color.secondary.opacity(0.1))) { size in
+                AnyView(Image(systemName: "figure.strengthtraining.functional")
+                    .font(.system(size: size * 0.45)).foregroundStyle(.secondary)
+                    .accessibilityLabel("Demonstration unavailable"))
+            }
+        }
         let muscle = exercise.primaryMuscle.lowercased()
         let isCardio = exercise.isCardio
 
@@ -606,6 +613,7 @@ private struct DefaultExerciseAnimation: View {
 // MARK: - Large (Detail) version
 
 struct ExerciseAnimationDetailView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let exercise: Exercise
     var height: CGFloat = 240
 
@@ -613,7 +621,11 @@ struct ExerciseAnimationDetailView: View {
         let config = AnimationConfig.config(for: exercise)
         ZStack {
             Rectangle().fill(config.background)
-            config.animation(height * 0.72)
+            if reduceMotion {
+                Image(systemName: exercise.exerciseType.systemImage).font(.largeTitle)
+            } else {
+                config.animation(height * 0.72)
+            }
             // Muscle group label badge
             VStack {
                 Spacer()

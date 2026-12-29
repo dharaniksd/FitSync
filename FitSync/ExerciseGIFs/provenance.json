@@ -1,0 +1,52 @@
+{
+  "bundled:highplank-male.gif": {
+    "classification": "aiGenerated",
+    "generationMethod": "FitSync_Male_Exercise_GIFs_Batch13.zip README.txt",
+    "isVerified": true
+  },
+  "bundled:hillrunning-male.gif": {
+    "classification": "aiGenerated",
+    "generationMethod": "FitSync_Male_Exercise_GIFs_Batch13.zip README.txt",
+    "isVerified": true
+  },
+  "bundled:hipabductionmachine-male.gif": {
+    "classification": "aiGenerated",
+    "generationMethod": "FitSync_Male_Exercise_GIFs_Batch13.zip README.txt",
+    "isVerified": true
+  },
+  "bundled:hipadductionmachine-male.gif": {
+    "classification": "aiGenerated",
+    "generationMethod": "FitSync_Male_Exercise_GIFs_Batch13.zip README.txt",
+    "isVerified": true
+  },
+  "bundled:hipcircles-male.gif": {
+    "classification": "aiGenerated",
+    "generationMethod": "FitSync_Male_Exercise_GIFs_Batch13.zip README.txt",
+    "isVerified": true
+  },
+  "bundled:hipflexorstretch-male.gif": {
+    "classification": "aiGenerated",
+    "generationMethod": "FitSync_Male_Exercise_GIFs_Batch14.zip README.txt",
+    "isVerified": true
+  },
+  "bundled:hipswitches-male.gif": {
+    "classification": "aiGenerated",
+    "generationMethod": "FitSync_Male_Exercise_GIFs_Batch14.zip README.txt",
+    "isVerified": true
+  },
+  "bundled:hollowhold-male.gif": {
+    "classification": "aiGenerated",
+    "generationMethod": "FitSync_Male_Exercise_GIFs_Batch14.zip README.txt",
+    "isVerified": true
+  },
+  "bundled:inchworm-male.gif": {
+    "classification": "aiGenerated",
+    "generationMethod": "FitSync_Male_Exercise_GIFs_Batch14.zip README.txt",
+    "isVerified": true
+  },
+  "bundled:inclinepushup-male.gif": {
+    "classification": "aiGenerated",
+    "generationMethod": "FitSync_Male_Exercise_GIFs_Batch14.zip README.txt",
+    "isVerified": true
+  }
+}

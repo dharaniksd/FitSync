@@ -4,6 +4,7 @@ import Foundation
 // MARK: - Plan Duration
 
 enum PlanDuration: String, Codable, CaseIterable {
+    case fourWeeks = "4 Weeks"
     case threeWeeks    = "3 Weeks"
     case sixWeeks      = "6 Weeks"
     case eightWeeks    = "8 Weeks"
@@ -15,6 +16,7 @@ enum PlanDuration: String, Codable, CaseIterable {
 
     var totalWeeks: Int {
         switch self {
+        case .fourWeeks: return 4
         case .threeWeeks:   return 3
         case .sixWeeks:     return 6
         case .eightWeeks:   return 8
@@ -34,6 +36,7 @@ enum FitnessGoal: String, Codable, CaseIterable {
     case muscleGain           = "Muscle Gain"
     case strength             = "Strength"
     case endurance            = "Endurance"
+    case maintainFitness = "Maintain Fitness"
     case overallFitness       = "Overall Fitness"
     case athleticPerformance  = "Athletic Performance"
     case flexibility          = "Flexibility & Mobility"
@@ -45,7 +48,7 @@ enum FitnessGoal: String, Codable, CaseIterable {
         case .muscleGain:          return "dumbbell.fill"
         case .strength:            return "bolt.fill"
         case .endurance:           return "heart.fill"
-        case .overallFitness:      return "figure.run"
+        case .overallFitness, .maintainFitness:      return "figure.run"
         case .athleticPerformance: return "trophy.fill"
         case .flexibility:         return "figure.flexibility"
         case .bodyRecomposition:   return "arrow.triangle.2.circlepath"
@@ -58,7 +61,7 @@ enum FitnessGoal: String, Codable, CaseIterable {
         case .muscleGain:          return "blue"
         case .strength:            return "red"
         case .endurance:           return "pink"
-        case .overallFitness:      return "green"
+        case .overallFitness, .maintainFitness:      return "green"
         case .athleticPerformance: return "yellow"
         case .flexibility:         return "purple"
         case .bodyRecomposition:   return "teal"
@@ -75,7 +78,7 @@ enum FitnessGoal: String, Codable, CaseIterable {
             return "Powerlifting-style training focused on increasing 1RM on squat, bench, and deadlift. Low reps, heavy weights."
         case .endurance:
             return "Build cardiovascular and muscular endurance. High reps, circuit training, cardio integration."
-        case .overallFitness:
+        case .overallFitness, .maintainFitness:
             return "Balanced program covering strength, cardio, and flexibility. Great for general health and wellness."
         case .athleticPerformance:
             return "Sport-specific training combining power, speed, agility, and strength for peak athletic output."
@@ -122,6 +125,7 @@ final class WorkoutPlan {
     var expertiseRaw: String
     var durationRaw: String
     var startDate: Date
+    var pausedAt: Date?
     var isActive: Bool
     var isDefaultPlan: Bool
     @Relationship(deleteRule: .cascade) var weeks: [PlanWeek]
@@ -211,6 +215,7 @@ final class WorkoutPlan {
 @Model
 final class PlanWeek {
     var id: UUID
+    var repeatStartedAt: Date?
     var weekNumber: Int
     var focus: String
     var weekNotes: String
@@ -230,6 +235,7 @@ final class PlanWeek {
 @Model
 final class PlanDay {
     var id: UUID
+    var libraryTemplateID: UUID?
     var weekday: Int        // 1=Sun, 2=Mon ... 7=Sat
     var label: String
     var isRestDay: Bool
@@ -263,6 +269,7 @@ final class PlanDay {
 @Model
 final class PlanExerciseEntry {
     var id: UUID
+    var exerciseID: UUID?
     var exerciseName: String
     var sets: Int
     var reps: String        // e.g. "8-12" or "AMRAP" or "30 sec"

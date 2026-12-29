@@ -172,15 +172,15 @@ struct GymTrackerView: View {
             .padding(.horizontal, 16)
             .padding(.bottom, 28)
         }
-        .background(Color(.systemGroupedBackground))
-        .navigationTitle("Gym Tracker")
+        .background(Performance.Ink.background)
+        .navigationTitle("Activity calendar")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button {
                     showingAddSheet = true
                 } label: {
-                    Image(systemName: "plus.circle.fill")
+                    Label("Log attendance", systemImage: "plus.circle.fill").labelStyle(.iconOnly)
                         .font(.title3)
                 }
             }
@@ -200,11 +200,11 @@ struct GymTrackerView: View {
     // MARK: Hero Stats
 
     private var heroStats: some View {
-        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 145))], spacing: 12) {
             TrackerStatCard(value: "\(currentStreak)",   label: "Current Streak",  icon: "flame.fill",           color: .orange,  suffix: "days")
             TrackerStatCard(value: "\(longestStreak)",   label: "Best Streak",     icon: "trophy.fill",          color: .yellow,  suffix: "days")
-            TrackerStatCard(value: "\(attendedThisMonth)", label: "This Month",    icon: "calendar.badge.checkmark", color: .blue, suffix: "visits")
-            TrackerStatCard(value: WorkoutSession.formattedDuration(averageDuration), label: "Avg Duration", icon: "clock.fill", color: .green, suffix: "")
+            TrackerStatCard(value: "\(attendedThisMonth)", label: "Selected month",    icon: "calendar.badge.checkmark", color: .blue, suffix: "visits")
+            TrackerStatCard(value: WorkoutSession.formattedDuration(averageDuration), label: "All-time average", icon: "clock.fill", color: .green, suffix: "")
         }
     }
 
@@ -224,9 +224,19 @@ struct GymTrackerView: View {
                 attendanceRateBadge
             }
             TrackerCalendarGrid(selectedDate: $selectedDate, attendedDays: monthDays, recordedDays: recordedDays)
+            let workouts = sessions.filter { calendar.isDate($0.date, inSameDayAs: selectedDate) }
+            Text("\(selectedDate, style: .date) · \(workouts.count) completed workouts")
+            ForEach(workouts.sorted { $0.date < $1.date }, id: \.id) { session in
+                NavigationLink {
+                    SessionDetailView(session: session)
+                } label: {
+                    LabeledContent(session.date.formatted(date: .omitted, time: .shortened),
+                                   value: session.duration > 0 ? session.formattedDuration() : "—")
+                }.accessibilityIdentifier("calendar.workout")
+            }
         }
         .padding(16)
-        .background(Color(.secondarySystemGroupedBackground),
+        .background(Performance.Ink.surface,
                     in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
@@ -310,7 +320,7 @@ struct GymTrackerView: View {
             }
         }
         .padding(16)
-        .background(Color(.secondarySystemGroupedBackground),
+        .background(Performance.Ink.surface,
                     in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 }
@@ -325,32 +335,7 @@ private struct TrackerStatCard: View {
     let suffix: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Image(systemName: icon)
-                .font(.title3)
-                .foregroundStyle(.white)
-                .frame(width: 38, height: 38)
-                .background(color, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(alignment: .lastTextBaseline, spacing: 3) {
-                    Text(value)
-                        .font(.title2.bold())
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                    Text(suffix)
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                }
-                Text(label)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.secondarySystemGroupedBackground),
-                    in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        PerformanceStatistic(title: LocalizedStringKey(label), value: Text("\(value) \(suffix)"), symbol: icon)
     }
 }
 
@@ -363,12 +348,15 @@ private struct TrackerCalendarGrid: View {
 
     private let cal = Calendar.current
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 4), count: 7)
-    private let dayLetters = ["S", "M", "T", "W", "T", "F", "S"]
+    private var first: Int { UserSettings.shared.weekStartDay }
+    private var dayLetters: [String] {
+        (0..<7).map { cal.veryShortStandaloneWeekdaySymbols[($0 + first - 1) % 7] }
+    }
 
     private var daysInMonth: [Date?] {
         let first = cal.date(from: cal.dateComponents([.year, .month], from: selectedDate))!
         let range = cal.range(of: .day, in: .month, for: selectedDate)!
-        let offset = cal.component(.weekday, from: first) - 1
+        let offset = (cal.component(.weekday, from: first) - self.first + 7) % 7
         return Array(repeating: nil, count: offset) + (0..<range.count).compactMap {
             cal.date(byAdding: .day, value: $0, to: first)
         }
@@ -384,6 +372,8 @@ private struct TrackerCalendarGrid: View {
                     }
                 } label: {
                     Image(systemName: "chevron.left.circle.fill")
+                        .frame(minWidth: 44, minHeight: 44)
+                        .accessibilityLabel("Previous month")
                         .font(.title3)
                         .foregroundStyle(.secondary)
                 }
@@ -397,6 +387,8 @@ private struct TrackerCalendarGrid: View {
                     }
                 } label: {
                     Image(systemName: "chevron.right.circle.fill")
+                        .frame(minWidth: 44, minHeight: 44)
+                        .accessibilityLabel("Next month")
                         .font(.title3)
                         .foregroundStyle(.secondary)
                 }
@@ -406,7 +398,7 @@ private struct TrackerCalendarGrid: View {
             LazyVGrid(columns: columns, spacing: 4) {
                 ForEach(dayLetters.indices, id: \.self) { i in
                     Text(dayLetters[i])
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.caption2.weight(.semibold))
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity)
                         .frame(height: 24)
@@ -416,8 +408,14 @@ private struct TrackerCalendarGrid: View {
                     if let day = daysInMonth[i] {
                         let date = cal.startOfDay(for: day)
                         let isToday = cal.isDateInToday(day)
-                        CalendarDayCell(day: day, attended: attendedDays.contains(date),
-                                        hasRecord: recordedDays.contains(date), isToday: isToday)
+                        Button { selectedDate = day } label: {
+                            CalendarDayCell(day: day, attended: attendedDays.contains(date),
+                                            hasRecord: recordedDays.contains(date) || attendedDays.contains(date), isToday: isToday)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(Text(day, style: .date))
+                        .accessibilityValue(attendedDays.contains(date) ? Text("Attended") : recordedDays.contains(date) ? Text("Rest or missed") : Text("No record"))
+                        .accessibilityAddTraits(cal.isDate(day, inSameDayAs: selectedDate) ? .isSelected : [])
                     } else {
                         Color.clear.frame(height: 36)
                     }
@@ -463,16 +461,17 @@ private struct CalendarDayCell: View {
                 )
             VStack(spacing: 1) {
                 Text("\(Calendar.current.component(.day, from: day))")
-                    .font(.system(size: 13, weight: isToday ? .bold : .medium))
+                    .font(.footnote.weight(isToday ? .bold : .medium))
                     .foregroundStyle(fg)
                 if hasRecord {
-                    Circle()
-                        .fill(attended ? Color.green : Color.red.opacity(0.7))
-                        .frame(width: 4, height: 4)
+                    Image(systemName: attended ? "checkmark" : "xmark").font(.caption2.bold())
                 }
             }
         }
-        .frame(height: 36)
+        .frame(minHeight: 36)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(day, style: .date))
+        .accessibilityValue(attended ? Text("Attended") : hasRecord ? Text("Missed") : Text("No entry"))
     }
 }
 
@@ -569,7 +568,10 @@ private struct SessionLogRow: View {
 // MARK: - Gym Session Detail View
 
 private struct GymSessionDetailView: View {
+    @State private var saveFailed = false
     @Bindable var record: AttendanceRecord
+    @State private var confirmDeletion = false
+    @State private var deletionFailed = false
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
 
@@ -659,37 +661,7 @@ private struct GymSessionDetailView: View {
 
                     // Mood
                     Section {
-                        HStack(spacing: 6) {
-                            ForEach(WorkoutMood.allCases, id: \.self) { m in
-                                Button {
-                                    selectedMood = m
-                                    saveNotes()
-                                } label: {
-                                    VStack(spacing: 4) {
-                                        Text(m.emoji)
-                                            .font(.title2)
-                                        Text(m.rawValue)
-                                            .font(.system(size: 9, weight: .medium))
-                                            .foregroundStyle(selectedMood == m ? m.color : .secondary)
-                                    }
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 8)
-                                    .background(
-                                        selectedMood == m
-                                        ? m.color.opacity(0.15)
-                                        : Color(.systemFill),
-                                        in: RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    )
-                                    .overlay(
-                                        selectedMood == m
-                                        ? RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                            .strokeBorder(m.color, lineWidth: 1.5)
-                                        : nil
-                                    )
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
+                        MoodChoices(selection: $selectedMood) { saveNotes() }
                         .padding(.vertical, 4)
                     } header: { Text("How did it feel?") }
                 }
@@ -703,21 +675,40 @@ private struct GymSessionDetailView: View {
 
                 // Delete
                 Section {
-                    Button("Delete Session", role: .destructive) {
-                        context.delete(record)
-                        try? context.save()
-                        dismiss()
-                    }
+                    Button("Delete Attendance Only", role: .destructive) { confirmDeletion = true }
+                        .confirmationDialog("Delete this attendance record?", isPresented: $confirmDeletion, titleVisibility: .visible) {
+                            Button("Delete Attendance", role: .destructive) {
+                                do {
+                                    try LibraryWrite.save(in: context) { context.delete(record) }
+                                    dismiss()
+                                } catch {
+                                    deletionFailed = true
+                                }
+                            }
+                            Button("Cancel", role: .cancel) {}
+                        } message: {
+                            Text("Your workout and Apple Health records stay intact. A completed workout can still count toward attendance.")
+                        }
+                        .alert("Couldn’t delete attendance. Try again.", isPresented: $deletionFailed) {
+                            Button("OK", role: .cancel) {}
+                        }
                 }
             }
             .navigationTitle("Session Details")
             .navigationBarTitleDisplayMode(.inline)
+            .alert("Couldn’t save attendance. Try again.", isPresented: $saveFailed) {
+                Button("OK", role: .cancel) {}
+            }
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") {
                         saveNotes()
-                        try? context.save()
-                        dismiss()
+                        do {
+                            try context.save()
+                            dismiss()
+                        } catch {
+                            saveFailed = true
+                        }
                     }
                 }
             }
@@ -746,6 +737,7 @@ private struct GymSessionDetailView: View {
 // MARK: - New Gym Session View
 
 private struct NewGymSessionView: View {
+    @State private var saveFailed = false
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
 
@@ -827,36 +819,7 @@ private struct NewGymSessionView: View {
                     } header: { Text("Duration") }
 
                     Section {
-                        HStack(spacing: 6) {
-                            ForEach(WorkoutMood.allCases, id: \.self) { m in
-                                Button {
-                                    selectedMood = m
-                                } label: {
-                                    VStack(spacing: 4) {
-                                        Text(m.emoji)
-                                            .font(.title2)
-                                        Text(m.rawValue)
-                                            .font(.system(size: 9, weight: .medium))
-                                            .foregroundStyle(selectedMood == m ? m.color : .secondary)
-                                    }
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 8)
-                                    .background(
-                                        selectedMood == m
-                                        ? m.color.opacity(0.15)
-                                        : Color(.systemFill),
-                                        in: RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    )
-                                    .overlay(
-                                        selectedMood == m
-                                        ? RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                            .strokeBorder(m.color, lineWidth: 1.5)
-                                        : nil
-                                    )
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
+                        MoodChoices(selection: $selectedMood)
                         .padding(.vertical, 4)
                     } header: { Text("How did it feel?") }
                 }
@@ -868,6 +831,9 @@ private struct NewGymSessionView: View {
             }
             .navigationTitle("Log Session")
             .navigationBarTitleDisplayMode(.inline)
+            .alert("Couldn’t save attendance. Try again.", isPresented: $saveFailed) {
+                Button("OK", role: .cancel) {}
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
@@ -883,9 +849,12 @@ private struct NewGymSessionView: View {
                             notes: composedNotes,
                             duration: TimeInterval(durationMinutes * 60)
                         )
-                        context.insert(record)
-                        try? context.save()
-                        dismiss()
+                        do {
+                            try LibraryWrite.save(in: context) { context.insert(record) }
+                            dismiss()
+                        } catch {
+                            saveFailed = true
+                        }
                     }
                 }
             }
@@ -900,4 +869,42 @@ private struct NewGymSessionView: View {
         GymTrackerView()
     }
     .modelContainer(for: [AttendanceRecord.self, PlanDay.self, WorkoutSession.self], inMemory: true)
+}
+
+private struct MoodChoices: View {
+    @Binding var selection: WorkoutMood
+    var didSelect: () -> Void = {}
+    @ScaledMetric(relativeTo: .caption) private var width = 92.0
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: width))]) {
+            ForEach(WorkoutMood.allCases, id: \.self) { mood in
+                Button {
+                    selection = mood
+                    didSelect()
+                } label: {
+                    VStack(spacing: Performance.Space.xxs) {
+                        Text(mood.emoji).font(.title2).accessibilityHidden(true)
+                        Text(LocalizedStringKey(mood.rawValue))
+                            .font(.caption.weight(.medium))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.vertical, Performance.Space.xs)
+                    .frame(maxWidth: .infinity, minHeight: Performance.Size.target)
+                    .foregroundStyle(selection == mood ? Performance.Ink.onAccent : Performance.Ink.text)
+                    .background(selection == mood ? Performance.Ink.accent : Performance.Ink.elevated,
+                                in: .rect(cornerRadius: Performance.Radius.card))
+                    .overlay(alignment: .topTrailing) {
+                        if selection == mood {
+                            Image(systemName: "checkmark").font(.caption.bold())
+                                .foregroundStyle(Performance.Ink.onAccent)
+                                .padding(Performance.Space.xs).accessibilityHidden(true)
+                        }
+                    }
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selection == mood ? .isSelected : [])
+            }
+        }
+    }
 }

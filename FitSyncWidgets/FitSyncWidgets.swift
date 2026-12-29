@@ -3,18 +3,18 @@ import WidgetKit
 
 struct WeekEntry: TimelineEntry {
     let date: Date
-    let snapshot: TrainingSnapshot?
+    let snapshot: WeeklyWidgetData?
 }
 
 struct WeekProvider: TimelineProvider {
     func placeholder(in context: Context) -> WeekEntry {
-        WeekEntry(date: .now, snapshot: TrainingSnapshot(weekStart: .now, weekEnd: .distantFuture,
-                                                        days: 3, goal: 4, minutes: 125, workouts: 3))
+        WeekEntry(date: .now, snapshot: WeeklyWidgetData(TrainingSnapshot(weekStart: .now, weekEnd: .distantFuture,
+                                                        days: 3, goal: 4, minutes: 125, workouts: 3)))
     }
 
-    private func load() -> TrainingSnapshot? {
+    private func load() -> WeeklyWidgetData? {
         guard let data = UserDefaults(suiteName: TrainingSnapshot.group)?.data(forKey: TrainingSnapshot.key) else { return nil }
-        return try? JSONDecoder().decode(TrainingSnapshot.self, from: data)
+        return try? JSONDecoder().decode(WeeklyWidgetData.self, from: data)
     }
 
     func getSnapshot(in context: Context, completion: @escaping (WeekEntry) -> Void) {
@@ -26,9 +26,9 @@ struct WeekProvider: TimelineProvider {
         let snapshot = load()
         var dates = [now]
         if let end = snapshot?.weekEnd, end > now { dates.append(end) }
-        if let expires = snapshot?.active?.expires, expires > now { dates.append(expires) }
-        let entries = dates.sorted().map { WeekEntry(date: $0, snapshot: snapshot?.current(at: $0)) }
-        completion(Timeline(entries: entries, policy: .never))
+        if let expires = snapshot?.expires, expires > now { dates.append(expires) }
+        let entries = Set(dates).sorted().map { WeekEntry(date: $0, snapshot: snapshot?.current(at: $0)) }
+        completion(Timeline(entries: entries, policy: .after(now.addingTimeInterval(snapshot == nil ? 3600 : 86400))))
     }
 }
 
@@ -36,6 +36,7 @@ struct WeeklyTrainingWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: TrainingSnapshot.widgetKind, provider: WeekProvider()) { entry in
             WeeklyTrainingView(entry: entry)
+                .privacySensitive()
                 .containerBackground(for: .widget) {
                     LinearGradient(colors: [.indigo.opacity(0.18), .teal.opacity(0.08)],
                                    startPoint: .topLeading, endPoint: .bottomTrailing)
@@ -74,8 +75,8 @@ private struct WeeklyTrainingView: View {
                         Text("This week").font(.subheadline.bold())
                         Label(snapshot.workouts == 1 ? LocalizedStringKey("1 workout") : "\(snapshot.workouts) workouts", systemImage: "calendar")
                         Label("\(snapshot.minutes) min", systemImage: "clock")
-                        if let active = snapshot.active {
-                            Text(active.start, style: .timer).foregroundStyle(.teal).monospacedDigit()
+                        if let start = snapshot.start {
+                            Text(start, style: .timer).foregroundStyle(.teal).monospacedDigit()
                         }
                     }
                     .font(.caption)

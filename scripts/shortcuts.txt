@@ -1,0 +1,216 @@
+touch Step Touch
+heel Heel Dig
+knee Standing Knee Lift
+breath Standing Breathing
+circle Arm Circles
+squat Bodyweight Squat
+cross Standing Cross Crunch
+reach Shoulder Rolls
+kneeup Knee Push-Up
+bridge Glute Bridge
+deadbug Dead Bug
+reverse Reverse Lunge
+bird Bird Dog
+kneeplank Knee Plank
+sm Seated March
+sit Sit to Stand
+heelraise Supported Heel Raise
+shift Supported Weight Shift
+chair Chair Squat
+abd Supported Hip Abduction
+jack Low-Impact Jack
+punch Shadow Boxing
+wall Wall Push-Up
+slide Wall Slide
+calf Wall Calf Stretch
+ankle Ankle Rock
+angel Wall Angel
+hip Hip Circles
+legpress Leg Press
+mpress Machine Chest Press
+mrow Chest-Supported Machine Row
+curlleg Lying Leg Curl
+hack Hack Squat
+highrow Machine High Row
+mshoulder Machine Shoulder Press
+hipmachine Glute Drive Machine
+legext Leg Extension
+calfpress Leg Press Calf Raise
+mcurl Machine Biceps Curl
+goblet Goblet Squat
+floor Dumbbell Floor Press
+dbrow Bent-Over Dumbbell Row
+rdl Dumbbell Romanian Deadlift
+dbdead Dumbbell Deadlift
+press Dumbbell Shoulder Press
+curl Dumbbell Curl
+dbsquat Dumbbell Squat
+pulldown Lat Pulldown
+cablerow Seated Cable Row
+tri Tricep Pushdown
+cablecurl Cable Curl
+kbdead Kettlebell Deadlift
+kbgob Kettlebell Goblet Squat
+kbrow Kettlebell Row
+backsquat Barbell Back Squat
+bench Bench Press
+bbrow Bent Over Row
+deadlift Deadlift
+ohp Overhead Press
+barcurl Barbell Curl
+brdl Romanian Deadlift
+dbbench Dumbbell Bench Press
+chestrow Chest-Supported Dumbbell Row
+lateral Lateral Raise
+hammer Hammer Curl
+abductor Hip Abduction Machine
+incline Incline Dumbbell Press
+pull Pull-Up
+rear Rear Delt Fly
+front Barbell Front Squat
+split Split Squat
+cablepress Standing Cable Chest Press
+pallof Cable Pallof Press
+stepdb Dumbbell Step-Up
+onerow One-arm Dumbbell Row
+lunge Dumbbell Reverse Lunge
+suitcase Suitcase Carry
+hold Farmer Hold
+close Close-Grip Bench Press
+rack Barbell Rack Pull
+pushpress Push Press
+clean Power Clean
+pogo Pogo Jump
+snatch Hang Snatch
+broad Broad Jump
+trap Trap Bar Deadlift
+weighted Weighted Pull-Up
+chin Chin-Up
+clam Clamshell
+backext Prone Back Extension
+donkey Donkey Kick
+heelSlide Heel Slide
+side Lateral Lunge
+shuffle Side Shuffle Walk
+hydrant Fire Hydrant
+push Push-ups
+pike Pike Push-Up
+singlebridge Single-Leg Glute Bridge
+walkout Hamstring Walkout
+marchbridge Glute Bridge March
+dblunge Dumbbell Reverse Lunge
+squeeze Dumbbell Squeeze Press
+wrist Wrist Curl
+kickstand Kickstand Deadlift
+dbsplit Dumbbell Split Squat
+singledead Single-Leg Romanian Deadlift
+zottman Zottman Curl
+reversewrist Reverse Wrist Curl
+scaption Dumbbell Scaption
+rotation Side-Lying External Rotation
+bsquat Band Squat
+bpress Band Chest Press
+brow Band Row
+bcurl Band Curl
+bgood Band Good Morning
+bshoulder Band Shoulder Press
+bside Band Side Step
+bapart Band Pull-Apart
+bpull Band Lat Pulldown
+braise Band Lateral Raise
+btri Band Pressdown
+bbridge Band Bridge
+bkick Band Kickback
+bext Band External Rotation
+bpallof Band Pallof Press
+walk Walking
+brisk Brisk Walking
+jog Jogging
+run Running
+bike Stationary Bike
+erg Rowing Machine
+tread Treadmill Walk
+hillwalk Incline Treadmill Walk
+recumbent Recumbent Cycling
+elliptical Elliptical
+runwalk Treadmill Run/Walk
+treadrun Treadmill Run
+roll Shoulder Rolls
+twist Standing Torso Rotation
+cat Cat-Cow Stretch
+child Child's Pose
+open Open Book
+figure Supine Figure Four
+chest Chest Opener Stretch
+crossstretch Shoulder Cross-Body Stretch
+tricepstretch Overhead Triceps Stretch
+hamstand Standing Hamstring Hinge
+hipstand Standing Hip Flexor Stretch
+hipswitch Hip Switches
+butterfly Butterfly Stretch
+rock Adductor Rock Back
+kneel Hip Flexor Stretch
+ham Hamstring Stretch
+thread Thread the Needle
+thoracic Thoracic Spine Rotation
+sun Sun Salutation A
+warrior Warrior I Pose
+dog Downward Dog
+greatest World's Greatest Stretch
+deep Deep Squat Hold
+pigeon Pigeon Pose
+foam Foam Roll – Full Body
+quadroll Quad Foam Roll
+upperroll Upper Back Foam Roll
+spunch Seated Punches
+scircle Seated Arm Circles
+sankle Seated Ankle Circles
+sturn Seated Trunk Turn
+sreach Seated Overhead Reach
+sside Seated Side Bend
+sext Seated Knee Extension
+sheel Seated Heel Raise
+stoe Seated Toe Raise
+sbreath Seated Breathing
+stilt Seated Pelvic Tilt
+tandem Supported Tandem Stand
+balance Supported Single-Leg Stand
+hipback Supported Hip Extension
+clock Clock Reach
+tandemwalk Tandem Walk
+feet Fast Feet
+shufflefast Lateral Shuffle
+weave Cone Weave
+cone Cone Drills (5-10-5)
+bound Lateral Bound
+react Reactive Jump
+tuck Tuck Jump
+singlebox Single Leg Box Jump
+pass Med Ball Chest Pass
+slam Medicine Ball Slam
+rotate Rotational Medicine Ball Throw
+waves Battle Rope Waves
+hill Hill Running
+hover Bear Hover
+tap Plank Shoulder Tap
+sideplank Side Plank
+hollow Hollow Hold
+toe Supine Toe Tap
+highplank High Plank
+heels Heel Touch
+chop Cable Wood Chop
+lift Cable Lift
+ballcurl Stability Ball Leg Curl
+rollout Stability Ball Rollout
+ballcrunch Stability Ball Crunch
+reversecrunch Reverse Crunch
+sidehip Side-Lying Hip Abduction
+tsquat Suspension Squat
+trow Suspension Row
+tpress Suspension Chest Press
+kbpress Kettlebell Strict Press
+carry Kettlebell Rack Carry
+halo Kettlebell Halo
+lowfly Low Cable Fly
+cableover Cable Overhead Extension
+straight Straight-Arm Pulldown

@@ -45,23 +45,54 @@ final class SetEntry {
     var weight: Double        // kg (strength)
     var notes: String
     var completedAt: Date
+    // Nil marks a legacy draft whose user intent is unknown. Preserve it.
+    var fillableFields: Int?
+    var editToken: UUID?
     var isLogged: Bool = false
     @Attribute var setTypeRaw: String = "working"
     @Attribute var rpe: Double = 0
     // Cardio fields
+    var distanceMeters: Int?
     @Attribute var durationSeconds: Int = 0   // duration in seconds
     @Attribute var cardioLevel: Int = 5       // effort level 1–10
 
     var sessionExercise: SessionExercise?
+
+    // Bits 0...4 belong to SmartLogging. Bits 5...6 record side, including
+    // unknown (zero) for old rows. Completion clears only preparation flags.
+    var side: Int {
+        get { ((fillableFields ?? 0) >> 5) & 3 }
+        set { fillableFields = ((fillableFields ?? 0) & ~96) | ((newValue & 3) << 5) }
+    }
 
     var setType: SetType {
         get { SetType(rawValue: setTypeRaw) ?? .working }
         set { setTypeRaw = newValue.rawValue }
     }
 
+    // Both records one set with a count for each side. Legacy counts remain unchanged.
+    var totalRepetitions: Int {
+        guard sessionExercise?.tracking.supports("reps") != false else { return 0 }
+        return recordedRepetitions
+    }
+
+    var recordedRepetitions: Int {
+        return side == 3 && reps <= Int.max / 2 ? reps * 2 : reps
+    }
+
+    var trainingVolume: Double {
+        sessionExercise?.tracking.volume == false ? 0 : weight * Double(totalRepetitions)
+    }
+
     /// Epley 1RM formula: weight * (1 + reps/30)
     var estimatedOneRepMax: Double {
-        guard reps > 0, weight > 0 else { return 0 }
+        guard let rules = sessionExercise?.tracking else { return 0 }
+        return estimatedOneRepMax(using: rules)
+    }
+
+    func estimatedOneRepMax(using rules: ExerciseTracking) -> Double {
+        guard isLogged, setType == .working, rules.supports("external"),
+              rules.volume, (1...10).contains(reps), weight.isFinite, weight > 0 else { return 0 }
         if reps == 1 { return weight }
         return weight * (1 + Double(reps) / 30.0)
     }

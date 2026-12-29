@@ -3,23 +3,29 @@ import SwiftData
 
 struct RootView: View {
     var body: some View {
+        // Keep legacy controls on their existing tint while the tab bar adopts Performance.
         TabView {
             TodayView()
-                .tabItem { Label("Home", systemImage: "house.fill") }
+                .tint(.indigo)
+                .tabItem { Label("Today", systemImage: "house.fill") }
             WorkoutLibrary()
+                .tint(.indigo)
                 .modifier(WorkoutBar())
-                .tabItem { Label("Workouts", systemImage: "dumbbell.fill") }
+                .tabItem { Label("Train", systemImage: "dumbbell.fill") }
             NavigationStack { ProgressHome() }
+                .tint(Performance.Ink.accentText)
                 .modifier(WorkoutBar())
                 .tabItem { Label("Progress", systemImage: "chart.bar.fill") }
             NavigationStack { WorkoutAIAnalysisView() }
+                .tint(.indigo)
                 .modifier(WorkoutBar())
                 .tabItem { Label("Coach", systemImage: "bubble.left.fill") }
             NavigationStack { SettingsView() }
+                .tint(.indigo)
                 .modifier(WorkoutBar())
-                .tabItem { Label("Profile", systemImage: "person.fill") }
+                .tabItem { Label("You", systemImage: "person.fill") }
         }
-        .tint(.indigo)
+        .tint(Performance.Ink.accentText)
     }
 }
 
@@ -35,17 +41,17 @@ private struct WorkoutLibrary: View {
                     Text("Templates").tag(LibrarySection.templates)
                     Text("Exercises").tag(LibrarySection.exercises)
                 }
-                .pickerStyle(.segmented)
+                .performanceSegments()
                 .padding(.horizontal)
                 .padding(.vertical, 8)
-                .background(.bar)
+                .background(Performance.Ink.background)
                 switch section {
                 case .plans: WorkoutPlansView()
                 case .templates: TemplatesView()
                 case .exercises: ExercisesView()
                 }
             }
-            .navigationTitle("Workouts")
+            .navigationTitle("Train")
             .navigationBarTitleDisplayMode(.inline)
         }
     }
@@ -62,16 +68,16 @@ private struct ProgressHome: View {
                 Text("History").tag(SectionChoice.history)
                 Text("Calendar").tag(SectionChoice.calendar)
             }
-            .pickerStyle(.segmented)
+            .performanceSegments()
             .padding(.horizontal)
             .padding(.vertical, 8)
-            .background(.bar)
+            .background(Performance.Ink.background)
             switch selected {
             case .overview:
                 ScrollView {
-                    ProgressDestinations().padding()
+                    VStack(spacing: Performance.Space.lg) { ProgressDestinations() }.padding(Performance.Space.lg)
                 }
-                .background(Color(.systemGroupedBackground))
+                .background(Performance.Ink.background)
                 .navigationTitle("Progress")
             case .history:
                 HistoryView()
@@ -90,6 +96,7 @@ private struct ProgressDestinations: View {
     @AppStorage("dashboardTrainingDays") private var goal = 4
 
     var body: some View {
+        ProgressDashboard(sessions: sessions)
         WeeklySummary(dates: trainingWeek(containing: .now), sessions: sessions, goal: goal)
             .padding(.bottom)
         VStack(alignment: .leading, spacing: 14) {
@@ -126,8 +133,7 @@ private struct ProgressDestinations: View {
                 .frame(minHeight: 44)
             }
         }
-        .padding()
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
+        .performanceCard()
         RecentActivity(sessions: Array(sessions.prefix(3)))
             .navigationDestination(for: WorkoutSession.self) { session in
                 SessionDetailView(session: session)
@@ -146,6 +152,7 @@ struct WorkoutEditorVisible: PreferenceKey {
 struct WorkoutBar: ViewModifier {
     @Query(filter: #Predicate<WorkoutSession> { !$0.isFinished }, sort: \WorkoutSession.date, order: .reverse)
     private var sessions: [WorkoutSession]
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var editing = false
     @State private var presented: WorkoutSession?
     var hidden = false
@@ -158,20 +165,28 @@ struct WorkoutBar: ViewModifier {
                     Button {
                         presented = session
                     } label: {
-                        HStack {
-                            Image(systemName: session.isPaused ? "pause.circle.fill" : "play.circle.fill")
-                                .foregroundStyle(.green)
-                            VStack(alignment: .leading) {
-                                Text("Resume Workout").font(.headline)
-                                Text("\(session.sessionExercises.filter(\.isComplete).count) of \(session.sessionExercises.count) exercises")
-                                    .font(.caption).foregroundStyle(.secondary)
+                        let layout = typeSize.isAccessibilitySize
+                            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Performance.Space.xxs))
+                            : AnyLayout(HStackLayout(spacing: Performance.Space.sm))
+                        layout {
+                            VStack(alignment: .leading, spacing: Performance.Space.xxs) {
+                                Label("Resume Workout", systemImage: session.isPaused ? "pause.circle.fill" : "play.circle.fill")
+                                    .font(.headline).foregroundStyle(Performance.Ink.accentText)
+                                let total = session.sessionExercises.count
+                                if total > 0 {
+                                    let count = session.sessionExercises.filter(\.isComplete).count
+                                    WorkoutExerciseCount(completed: count, total: total)
+                                        .font(.caption).foregroundStyle(Performance.Ink.secondary)
+                                }
                             }
-                            Spacer()
-                            WorkoutClock(session: session)
-                            Image(systemName: "chevron.up")
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            WorkoutClock(session: session).foregroundStyle(Performance.Ink.text)
                         }
-                        .padding()
-                        .background(.regularMaterial)
+                        .padding(Performance.Space.sm)
+                        .performanceFloatingSurface()
+                        .padding(.horizontal, Performance.Space.md)
+                        .padding(.vertical, Performance.Space.xxs)
+                        .accessibilityElement(children: .combine)
                     }
                     .buttonStyle(.plain)
                 }
@@ -180,7 +195,17 @@ struct WorkoutBar: ViewModifier {
                 NavigationStack {
                     ActiveSessionView(session: session, onClose: { presented = nil })
                 }
+                .tint(.indigo)
             }
+    }
+}
+
+struct WorkoutExerciseCount: View {
+    let completed: Int
+    let total: Int
+
+    var body: some View {
+        Text(total == 1 ? LocalizedStringKey("\(completed) of 1 exercise") : "\(completed) of \(total) exercises")
     }
 }
 
@@ -194,3 +219,42 @@ struct WorkoutClock: View {
         }
     }
 }
+
+#if DEBUG
+#Preview("Training · Light") {
+    WorkoutLibrary()
+        .modelContainer(for: [WorkoutSession.self, WorkoutPlan.self, WorkoutTemplate.self, LibrarySeed.self], inMemory: true)
+        .preferredColorScheme(.light)
+}
+
+#Preview("Training · Long titles") {
+    ScrollView {
+        PlanRowView(plan: WorkoutPlan(title: "Full-body strength and conditioning for beginners",
+                                      description: "", goal: .strength, expertise: .beginner, duration: .sixWeeks))
+            .performanceCard()
+            .padding()
+    }
+    .frame(width: 320)
+    .background(Performance.Ink.background)
+    .dynamicTypeSize(.accessibility3)
+    .preferredColorScheme(.dark)
+}
+
+#Preview("Training · Add exercise") {
+    AddEditExerciseView(exercise: nil)
+        .modelContainer(for: Exercise.self, inMemory: true)
+        .preferredColorScheme(.dark)
+}
+
+#Preview("Training · Exercise library") {
+    NavigationStack { ExercisesView() }
+        .modelContainer(for: Exercise.self, inMemory: true) { result in
+            if case .success(let container) = result {
+                container.mainContext.insert(Exercise(name: "Bench Press", primaryMuscle: "Chest", equipment: "Barbell"))
+                container.mainContext.insert(Exercise(name: "Incline Dumbbell Press", primaryMuscle: "Chest", equipment: "Dumbbell"))
+                try? container.mainContext.save()
+            }
+        }
+        .preferredColorScheme(.light)
+}
+#endif

@@ -1,0 +1,15 @@
+{
+  "images": [
+    {
+      "filename": "award_cardio_cycling_1000km_diamond.png",
+      "idiom": "universal"
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  },
+  "properties": {
+    "template-rendering-intent": "original"
+  }
+}

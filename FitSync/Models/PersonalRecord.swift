@@ -32,7 +32,9 @@ final class PersonalRecord {
 
     /// Formatted max weight display
     func maxWeightFormatted() -> String {
-        String(format: "%.1f %@", maxWeight, UserSettings.shared.weightUnit.rawValue)
+        let unit = UserSettings.shared.weightUnit
+        let value = WeightUnit.kg.convert(maxWeight, to: unit)
+        return "\\(value.formatted(.number.precision(.fractionLength(0...2)))) \\(unit.rawValue)"
     }
 
     /// Formatted stats display
@@ -78,7 +80,9 @@ final class WorkoutStats {
 
     /// Formatted volume display
     func volumeFormatted() -> String {
-        String(format: "%.0f %@", totalVolume, UserSettings.shared.weightUnit.rawValue)
+        let unit = UserSettings.shared.weightUnit
+        let value = WeightUnit.kg.convert(totalVolume, to: unit)
+        return "\\(value.formatted(.number.precision(.fractionLength(0...2)))) \\(unit.rawValue)"
     }
 
     /// Average reps per set

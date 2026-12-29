@@ -21,7 +21,7 @@ final class NotificationManager {
             await MainActor.run { isAuthorized = granted }
         } catch {
             #if DEBUG
-            print("Notification permission error: \(error.localizedDescription)")
+            print("Notification permission error")
             #endif
         }
     }
@@ -54,16 +54,18 @@ final class NotificationManager {
         let request = UNNotificationRequest(identifier: "rest_timer", content: content, trigger: trigger)
 
         UNUserNotificationCenter.current().add(request) { error in
-            if let error = error {
+            if error != nil {
                 #if DEBUG
-                print("Failed to schedule rest timer notification: \(error.localizedDescription)")
+                print("Failed to schedule rest timer notification")
                 #endif
             }
         }
     }
 
     func cancelRestTimerNotification() {
-        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["rest_timer"])
+        let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: ["rest_timer"])
+        center.removeDeliveredNotifications(withIdentifiers: ["rest_timer"])
     }
 
     // MARK: - Set Completion Notification
@@ -85,7 +87,7 @@ final class NotificationManager {
 
         let content = UNMutableNotificationContent()
         content.title = "Set \(setNumber) Complete! \(Self.motivationalMessages.randomElement() ?? "💪")"
-        let weightStr = weight > 0 ? " @ \(String(format: "%.1g", weight))\(weightUnit)" : ""
+        let weightStr = weight > 0 ? " @ \(weight.formatted(.number.precision(.fractionLength(0...2)))) \(weightUnit)" : ""
         content.body = "You just smashed \(reps) rep\(reps == 1 ? "" : "s") of \(exerciseName)\(weightStr)!"
         content.sound = .default
 
@@ -97,9 +99,9 @@ final class NotificationManager {
             trigger: trigger
         )
         UNUserNotificationCenter.current().add(request) { error in
-            if let error = error {
+            if error != nil {
                 #if DEBUG
-                print("Failed to schedule set completion notification: \(error.localizedDescription)")
+                print("Failed to schedule set completion notification")
                 #endif
             }
         }
@@ -130,9 +132,9 @@ final class NotificationManager {
                 trigger: trigger
             )
             UNUserNotificationCenter.current().add(request) { error in
-                if let error = error {
+                if error != nil {
                     #if DEBUG
-                    print("Failed to schedule workout reminder for day \(day): \(error.localizedDescription)")
+                    print("Failed to schedule workout reminder")
                     #endif
                 }
             }
@@ -158,8 +160,7 @@ final class NotificationManager {
 
     var reminderHour: Int {
         get {
-            let v = UserDefaults.standard.integer(forKey: Self.reminderHourKey)
-            return v > 0 ? v : 7
+            UserDefaults.standard.object(forKey: Self.reminderHourKey) as? Int ?? 7
         }
         set { UserDefaults.standard.set(newValue, forKey: Self.reminderHourKey) }
     }
@@ -198,7 +199,7 @@ final class NotificationManager {
 
         let settings = UserSettings.shared
         let unit = settings.weightUnit.rawValue
-        let displayVolume = Int(settings.weightUnit == .kg ? totalVolumeKg : totalVolumeKg * 2.20462)
+        let displayVolume = WeightUnit.kg.convert(totalVolumeKg, to: settings.weightUnit).formatted(.number.precision(.fractionLength(0)))
 
         let content = UNMutableNotificationContent()
         content.title = "Your Weekly Recap 📊"
@@ -208,9 +209,9 @@ final class NotificationManager {
         let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: true)
         let request = UNNotificationRequest(identifier: "weekly_summary", content: content, trigger: trigger)
         UNUserNotificationCenter.current().add(request) { error in
-            if let error = error {
+            if error != nil {
                 #if DEBUG
-                print("Weekly summary schedule error: \(error)")
+                print("Weekly summary schedule error")
                 #endif
             }
         }
@@ -237,9 +238,9 @@ final class NotificationManager {
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false)
         let request = UNNotificationRequest(identifier: "inactivity_reminder", content: content, trigger: trigger)
         UNUserNotificationCenter.current().add(request) { error in
-            if let error = error {
+            if error != nil {
                 #if DEBUG
-                print("Inactivity reminder schedule error: \(error)")
+                print("Inactivity reminder schedule error")
                 #endif
             }
         }

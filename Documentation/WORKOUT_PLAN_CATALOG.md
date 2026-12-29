@@ -1,0 +1,82 @@
+# Four-week foundations
+
+Numbers use Sunday = 1. Unlisted days are recovery days.
+
+- My First Workout · Fitness · up to 15 min · 2 First Steps, 5 Upright Foundations
+- First Four Weeks of Fitness · Fitness · up to 15 min · 2 Everyday Strength, 4 Steady Start, 6 First Steps
+- Start with Support · Fitness · up to 15 min · 2 Chair Foundations, 5 Stand with Support
+- Beginner Low Impact · Fitness · up to 15 min · 2 Easy Rhythm, 4 Upright Foundations, 6 Gentle Cardio Mix
+- Wall and Floor-Free Basics · Fitness · up to 15 min · 2 Wall Basics, 5 Posture and Legs
+- Walking Foundations · Endurance · up to 21 min · 2 First Walk, 4 Steady Walk, 6 First Walk
+- Machine Foundations · Strength · up to 18 min · 2 Machine Essentials, 5 Machine Balance
+- Machine Upper and Lower · Strength · up to 18 min · 2 Upper Machine Basics, 4 Lower Machine Basics, 6 Upper Machine Basics
+- Introduction to Free Weights · Strength · up to 18 min · 2 Learn the Dumbbells, 5 Hinge and Press
+- Cables and Machines · Strength · up to 21 min · 2 Cable Technique, 4 Machines and Cables, 6 Machine Essentials
+- Kettlebell Foundations · Strength · up to 18 min · 2 Kettlebell Introduction, 5 Kettlebell Control
+- Three-Day Full-Body Strength · Strength · up to 30 min · 2 Barbell Fundamentals, 4 Barbell Hinge and Press, 6 Barbell and Cable
+- Four-Day Upper and Lower · Strength · up to 34 min · 2 Upper Strength, 3 Lower Strength, 5 Upper Volume, 6 Lower Volume
+- Push Pull Legs · Muscle · up to 30 min · 2 Free Weight Push, 4 Free Weight Pull, 6 Free Weight Legs
+- Dumbbell Unilateral Strength · Strength · up to 30 min · 2 Unilateral Strength, 5 Bilateral Strength
+- Suspension Foundations · Strength · up to 30 min · 2 Suspension Basics, 5 Suspension Total Body
+- Hybrid Strength and Endurance · Fitness · up to 31 min · 2 Barbell Fundamentals, 4 Bike Endurance, 6 Barbell Hinge and Press
+- Advanced Strength · Strength · up to 34 min · 2 Squat Priority, 3 Bench Priority, 5 Deadlift Priority, 6 Overhead Priority
+- Powerbuilding · Muscle · up to 34 min · 2 Competition Patterns, 4 Upper Volume, 6 Lower Volume
+- Olympic Lift Practice · Sport · up to 18 min · 2 Clean Technique, 5 Snatch Technique
+- Advanced Pull and Carry · Strength · up to 30 min · 2 Heavy Pull and Carry, 4 Front Rack Strength, 6 Unilateral Strength
+- Powerlifting Foundations · Strength · up to 34 min · 2 Competition Patterns, 5 Secondary Barbell Day
+- No Equipment Full Body · Fitness · up to 16 min · 2 Living Room Legs, 4 Living Room Upper, 6 Quiet Full Body
+- Apartment Friendly · Fitness · up to 16 min · 2 Quiet Full Body, 5 No Jump Conditioning
+- Standing Only · Fitness · up to 16 min · 2 Standing Strength, 5 Standing Cardio
+- Floor Strength and Stability · Fitness · up to 16 min · 2 Floor Stability, 5 Floor Strength
+- Bodyweight Strength · Strength · up to 30 min · 2 Home Push and Legs, 4 Home Posterior Chain, 6 Floor Stability
+- Dumbbell Full Body · Strength · up to 18 min · 2 Dumbbell Total Body, 5 Hinge and Press
+- Adjustable Dumbbell Upper and Lower · Strength · up to 29 min · 2 Dumbbell Upper, 3 Dumbbell Lower, 5 Dumbbell Upper, 6 Dumbbell Lower
+- Dumbbell Muscle Builder · Muscle · up to 30 min · 2 Dumbbell Push, 4 Dumbbell Pull, 6 Dumbbell Legs
+- Dumbbell Control and Balance · Strength · up to 30 min · 2 Dumbbell Balance, 4 Dumbbell Shoulder Control, 6 Weighted Lower and Core
+- Dumbbell Upper Specialization · Muscle · up to 29 min · 2 Dumbbell Push, 4 Dumbbell Pull, 6 Dumbbell Arms
+- Resistance Band Full Body · Strength · up to 18 min · 2 Band Basics, 5 Band Hinge and Reach
+- Band Upper and Lower · Strength · up to 21 min · 2 Band Upper, 3 Band Lower, 5 Band Upper, 6 Band Lower
+- Band Posture and Hips · Fitness · up to 19 min · 2 Band Posture, 5 Band Glutes and Core
+- No Anchor Band Training · Strength · up to 18 min · 2 Unanchored Band Strength, 5 Travel Band Accessories
+- Walk and Strength · Weight · up to 21 min · 2 Steady Walk, 4 Everyday Strength, 6 Brisk Finish
+- Low Impact Movement Habit · Weight · up to 16 min · 2 Easy Rhythm, 4 Standing Strength, 6 Gentle Cardio Mix
+- Gym Cardio and Strength · Weight · up to 21 min · 2 Machine Essentials, 3 Indoor Walking, 5 Machine Balance, 6 Recumbent Base
+- Brisk Walking Routine · Weight · up to 26 min · 2 Steady Walk, 4 Brisk Finish, 6 Brisk Base
+- Home Activity Mix · Weight · up to 16 min · 2 No Jump Conditioning, 4 Living Room Legs, 6 Standing Cardio
+- Intermediate Hypertrophy · Muscle · up to 34 min · 2 Upper Volume, 3 Lower Volume, 5 Free Weight Push, 6 Free Weight Legs
+- Upper Body Specialization · Muscle · up to 34 min · 2 Cable Push, 4 Cable Pull, 6 Upper Volume
+- Lower Body Specialization · Muscle · up to 29 min · 2 Posterior Strength, 5 Knee Dominant Strength
+- Cable Muscle Builder · Muscle · up to 29 min · 2 Cable Push, 5 Cable Pull
+- Core Strength · Strength · up to 17 min · 2 Core Control, 4 Trunk Stability, 6 Abdominal Strength
+- Core and Obliques · Strength · up to 19 min · 2 Core Endurance, 5 Oblique Control
+- Cable and Ball Stability · Strength · up to 17 min · 2 Cable Core, 5 Ball Stability
+- Kettlebell Strength · Strength · up to 30 min · 2 Kettlebell Conditioning, 5 Kettlebell Mobility and Legs
+- Beginner Run and Walk · Endurance · up to 25 min · 2 Easy Jog Introduction, 4 Jog and Recover, 6 Easy Jog Introduction
+- Running Preparation · Endurance · up to 39 min · 2 Jog and Recover, 4 Running Base, 6 Long Easy Run
+- Cycling Endurance · Endurance · up to 31 min · 2 Bike Introduction, 4 Bike Endurance, 6 Bike Introduction
+- Rowing Endurance · Endurance · up to 26 min · 2 Rowing Technique, 4 Rowing Base, 6 Rowing Technique
+- Low Impact Cardio · Endurance · up to 26 min · 2 Recumbent Base, 5 Elliptical Base
+- Indoor Walking Progression · Endurance · up to 21 min · 2 Indoor Walking, 5 Incline Builder
+- Treadmill Running · Endurance · up to 34 min · 2 Run Walk Practice, 5 Treadmill Distance Base
+- Morning Mobility · Mobility · up to 10 min · 2 Wake Up Mobility, 4 Morning Floor Flow, 6 Wake Up Mobility
+- Full Body Flexibility · Mobility · up to 9 min · 2 Hip Mobility, 4 Posterior Flexibility, 6 Thoracic Mobility
+- Desk Worker Mobility · Mobility · up to 9 min · 2 Desk Break, 4 Standing Reset, 6 Wall Mobility
+- Yoga Flow Practice · Mobility · up to 12 min · 2 Flow Practice, 5 Lower Body Flow
+- Foam Roller Recovery · Mobility · up to 10 min · 2 Roll and Release, 5 Upper Body Recovery
+- Active Aging Foundations · Fitness · up to 15 min · 2 Everyday Independence, 5 Supported Leg Circuit
+- Supported Balance · Fitness · up to 15 min · 2 Supported Balance, 5 Supported Hip Control
+- Active Aging Strength · Strength · up to 29 min · 2 Learn the Dumbbells, 4 Dumbbell Upper, 6 Dumbbell Lower
+- Chair Based Fitness · Fitness · up to 17 min · 2 Chair Cardio, 4 Chair Mobility, 6 Seated Leg Strength
+- Seated Coordination · Fitness · up to 17 min · 2 Seated Coordination, 5 Seated Core
+- Seated Upper Body · Fitness · up to 14 min · 2 Seated Upper Body, 4 Chair Mobility, 6 Chair Cooldown
+- Short Daily Practice · Fitness · up to 7 min · 2 Quick Legs, 3 Quick Core, 5 Quick Upright Cardio, 6 Quick Floor Strength
+- Office Breaks · Fitness · up to 9 min · 2 Work Break Strength, 4 Work Break Balance, 6 Desk Break
+- Weekend Strength · Strength · up to 29 min · 7 Dumbbell Upper, 1 Dumbbell Lower
+- Off Season Conditioning · Sport · up to 23 min · 2 Field Conditioning, 4 Athletic Core, 6 Hill Endurance
+- Speed and Agility · Sport · up to 16 min · 2 Fast Footwork, 5 Change of Direction
+- Explosive Power · Sport · up to 19 min · 2 Jump Mechanics, 5 Reactive Power
+- Athletic Strength and Conditioning · Sport · up to 31 min · 2 Throwing Power, 4 Upper Conditioning, 6 Athletic Legs
+- Gentle Return to Exercise · Fitness · up to 14 min · 2 First Steps, 5 Standing Reset
+- Returning to Strength · Strength · up to 16 min · 2 Everyday Strength, 5 Glute Stability
+- Hotel Room Workout · Fitness · up to 7 min · 2 Hotel Strength, 4 Hotel Mobility, 6 Quick Upright Cardio
+- Minimal Equipment Travel · Fitness · up to 18 min · 2 Unanchored Band Strength, 4 Quick Upright Cardio, 6 Travel Band Accessories

@@ -10,53 +10,503 @@
   "ranks": [
     {
       "level": 1,
-      "name": "Beginner",
+      "name": "Fitness Rookie",
       "minimumXP": 0
     },
     {
       "level": 2,
-      "name": "Rookie",
+      "name": "Fitness Rookie",
       "minimumXP": 250
     },
     {
       "level": 3,
-      "name": "Fitness Enthusiast",
+      "name": "Fitness Rookie",
       "minimumXP": 500
     },
     {
       "level": 4,
-      "name": "Athlete",
+      "name": "Fitness Rookie",
       "minimumXP": 1000
     },
     {
       "level": 5,
-      "name": "Warrior",
-      "minimumXP": 2500
+      "name": "Fitness Rookie",
+      "minimumXP": 1200
     },
     {
       "level": 6,
-      "name": "Advanced Athlete",
-      "minimumXP": 5000
+      "name": "Fitness Explorer",
+      "minimumXP": 1400
     },
     {
       "level": 7,
-      "name": "Elite Athlete",
-      "minimumXP": 10000
+      "name": "Fitness Explorer",
+      "minimumXP": 1600
     },
     {
       "level": 8,
-      "name": "Champion",
-      "minimumXP": 20000
+      "name": "Fitness Explorer",
+      "minimumXP": 1800
     },
     {
       "level": 9,
-      "name": "Titan",
-      "minimumXP": 50000
+      "name": "Fitness Explorer",
+      "minimumXP": 2000
     },
     {
       "level": 10,
+      "name": "Fitness Explorer",
+      "minimumXP": 2200
+    },
+    {
+      "level": 11,
+      "name": "Fitness Challenger",
+      "minimumXP": 2400
+    },
+    {
+      "level": 12,
+      "name": "Fitness Challenger",
+      "minimumXP": 2600
+    },
+    {
+      "level": 13,
+      "name": "Fitness Challenger",
+      "minimumXP": 2800
+    },
+    {
+      "level": 14,
+      "name": "Fitness Challenger",
+      "minimumXP": 3000
+    },
+    {
+      "level": 15,
+      "name": "Fitness Challenger",
+      "minimumXP": 3200
+    },
+    {
+      "level": 16,
+      "name": "Fitness Warrior",
+      "minimumXP": 3400
+    },
+    {
+      "level": 17,
+      "name": "Fitness Warrior",
+      "minimumXP": 3550
+    },
+    {
+      "level": 18,
+      "name": "Fitness Warrior",
+      "minimumXP": 3750
+    },
+    {
+      "level": 19,
+      "name": "Fitness Warrior",
+      "minimumXP": 3950
+    },
+    {
+      "level": 20,
+      "name": "Fitness Warrior",
+      "minimumXP": 4150
+    },
+    {
+      "level": 21,
+      "name": "Fitness Veteran",
+      "minimumXP": 4350
+    },
+    {
+      "level": 22,
+      "name": "Fitness Veteran",
+      "minimumXP": 4550
+    },
+    {
+      "level": 23,
+      "name": "Fitness Veteran",
+      "minimumXP": 4750
+    },
+    {
+      "level": 24,
+      "name": "Fitness Veteran",
+      "minimumXP": 4950
+    },
+    {
+      "level": 25,
+      "name": "Fitness Veteran",
+      "minimumXP": 5150
+    },
+    {
+      "level": 26,
+      "name": "Fitness Veteran",
+      "minimumXP": 5350
+    },
+    {
+      "level": 27,
+      "name": "Fitness Veteran",
+      "minimumXP": 5550
+    },
+    {
+      "level": 28,
+      "name": "Fitness Veteran",
+      "minimumXP": 5750
+    },
+    {
+      "level": 29,
+      "name": "Fitness Veteran",
+      "minimumXP": 5950
+    },
+    {
+      "level": 30,
+      "name": "Fitness Veteran",
+      "minimumXP": 6150
+    },
+    {
+      "level": 31,
+      "name": "Fitness Elite",
+      "minimumXP": 6350
+    },
+    {
+      "level": 32,
+      "name": "Fitness Elite",
+      "minimumXP": 6550
+    },
+    {
+      "level": 33,
+      "name": "Fitness Elite",
+      "minimumXP": 6750
+    },
+    {
+      "level": 34,
+      "name": "Fitness Elite",
+      "minimumXP": 6950
+    },
+    {
+      "level": 35,
+      "name": "Fitness Elite",
+      "minimumXP": 7150
+    },
+    {
+      "level": 36,
+      "name": "Fitness Elite",
+      "minimumXP": 7350
+    },
+    {
+      "level": 37,
+      "name": "Fitness Elite",
+      "minimumXP": 7550
+    },
+    {
+      "level": 38,
+      "name": "Fitness Elite",
+      "minimumXP": 7750
+    },
+    {
+      "level": 39,
+      "name": "Fitness Elite",
+      "minimumXP": 7950
+    },
+    {
+      "level": 40,
+      "name": "Fitness Elite",
+      "minimumXP": 8100
+    },
+    {
+      "level": 41,
+      "name": "Fitness Master",
+      "minimumXP": 8300
+    },
+    {
+      "level": 42,
+      "name": "Fitness Master",
+      "minimumXP": 8500
+    },
+    {
+      "level": 43,
+      "name": "Fitness Master",
+      "minimumXP": 8700
+    },
+    {
+      "level": 44,
+      "name": "Fitness Master",
+      "minimumXP": 8900
+    },
+    {
+      "level": 45,
+      "name": "Fitness Master",
+      "minimumXP": 9100
+    },
+    {
+      "level": 46,
+      "name": "Fitness Master",
+      "minimumXP": 9300
+    },
+    {
+      "level": 47,
+      "name": "Fitness Master",
+      "minimumXP": 9500
+    },
+    {
+      "level": 48,
+      "name": "Fitness Master",
+      "minimumXP": 9700
+    },
+    {
+      "level": 49,
+      "name": "Fitness Master",
+      "minimumXP": 9900
+    },
+    {
+      "level": 50,
+      "name": "Fitness Master",
+      "minimumXP": 10100
+    },
+    {
+      "level": 51,
       "name": "Fitness Legend",
-      "minimumXP": 100000
+      "minimumXP": 10300
+    },
+    {
+      "level": 52,
+      "name": "Fitness Legend",
+      "minimumXP": 10500
+    },
+    {
+      "level": 53,
+      "name": "Fitness Legend",
+      "minimumXP": 10700
+    },
+    {
+      "level": 54,
+      "name": "Fitness Legend",
+      "minimumXP": 10900
+    },
+    {
+      "level": 55,
+      "name": "Fitness Legend",
+      "minimumXP": 11100
+    },
+    {
+      "level": 56,
+      "name": "Fitness Legend",
+      "minimumXP": 11300
+    },
+    {
+      "level": 57,
+      "name": "Fitness Legend",
+      "minimumXP": 11500
+    },
+    {
+      "level": 58,
+      "name": "Fitness Legend",
+      "minimumXP": 11700
+    },
+    {
+      "level": 59,
+      "name": "Fitness Legend",
+      "minimumXP": 11900
+    },
+    {
+      "level": 60,
+      "name": "Fitness Legend",
+      "minimumXP": 12100
+    },
+    {
+      "level": 61,
+      "name": "Fitness Legend",
+      "minimumXP": 12300
+    },
+    {
+      "level": 62,
+      "name": "Fitness Legend",
+      "minimumXP": 12500
+    },
+    {
+      "level": 63,
+      "name": "Fitness Legend",
+      "minimumXP": 12700
+    },
+    {
+      "level": 64,
+      "name": "Fitness Legend",
+      "minimumXP": 12900
+    },
+    {
+      "level": 65,
+      "name": "Fitness Legend",
+      "minimumXP": 13050
+    },
+    {
+      "level": 66,
+      "name": "Fitness Legend",
+      "minimumXP": 13250
+    },
+    {
+      "level": 67,
+      "name": "Fitness Legend",
+      "minimumXP": 13450
+    },
+    {
+      "level": 68,
+      "name": "Fitness Legend",
+      "minimumXP": 13650
+    },
+    {
+      "level": 69,
+      "name": "Fitness Legend",
+      "minimumXP": 13850
+    },
+    {
+      "level": 70,
+      "name": "Fitness Legend",
+      "minimumXP": 14050
+    },
+    {
+      "level": 71,
+      "name": "Fitness Legend",
+      "minimumXP": 14250
+    },
+    {
+      "level": 72,
+      "name": "Fitness Legend",
+      "minimumXP": 14450
+    },
+    {
+      "level": 73,
+      "name": "Fitness Legend",
+      "minimumXP": 14650
+    },
+    {
+      "level": 74,
+      "name": "Fitness Legend",
+      "minimumXP": 14850
+    },
+    {
+      "level": 75,
+      "name": "Fitness Legend",
+      "minimumXP": 15050
+    },
+    {
+      "level": 76,
+      "name": "Fitness Titan",
+      "minimumXP": 15250
+    },
+    {
+      "level": 77,
+      "name": "Fitness Titan",
+      "minimumXP": 15450
+    },
+    {
+      "level": 78,
+      "name": "Fitness Titan",
+      "minimumXP": 15650
+    },
+    {
+      "level": 79,
+      "name": "Fitness Titan",
+      "minimumXP": 15850
+    },
+    {
+      "level": 80,
+      "name": "Fitness Titan",
+      "minimumXP": 16050
+    },
+    {
+      "level": 81,
+      "name": "Fitness Titan",
+      "minimumXP": 16250
+    },
+    {
+      "level": 82,
+      "name": "Fitness Titan",
+      "minimumXP": 16450
+    },
+    {
+      "level": 83,
+      "name": "Fitness Titan",
+      "minimumXP": 16650
+    },
+    {
+      "level": 84,
+      "name": "Fitness Titan",
+      "minimumXP": 16850
+    },
+    {
+      "level": 85,
+      "name": "Fitness Titan",
+      "minimumXP": 17050
+    },
+    {
+      "level": 86,
+      "name": "Fitness Titan",
+      "minimumXP": 17250
+    },
+    {
+      "level": 87,
+      "name": "Fitness Titan",
+      "minimumXP": 17450
+    },
+    {
+      "level": 88,
+      "name": "Fitness Titan",
+      "minimumXP": 17600
+    },
+    {
+      "level": 89,
+      "name": "Fitness Titan",
+      "minimumXP": 17800
+    },
+    {
+      "level": 90,
+      "name": "Fitness Titan",
+      "minimumXP": 18000
+    },
+    {
+      "level": 91,
+      "name": "Fitness Titan",
+      "minimumXP": 18200
+    },
+    {
+      "level": 92,
+      "name": "Fitness Titan",
+      "minimumXP": 18400
+    },
+    {
+      "level": 93,
+      "name": "Fitness Titan",
+      "minimumXP": 18600
+    },
+    {
+      "level": 94,
+      "name": "Fitness Titan",
+      "minimumXP": 18800
+    },
+    {
+      "level": 95,
+      "name": "Fitness Titan",
+      "minimumXP": 19000
+    },
+    {
+      "level": 96,
+      "name": "Fitness Titan",
+      "minimumXP": 19200
+    },
+    {
+      "level": 97,
+      "name": "Fitness Titan",
+      "minimumXP": 19400
+    },
+    {
+      "level": 98,
+      "name": "Fitness Titan",
+      "minimumXP": 19600
+    },
+    {
+      "level": 99,
+      "name": "Fitness Titan",
+      "minimumXP": 19800
+    },
+    {
+      "level": 100,
+      "name": "Fitness GOAT",
+      "minimumXP": 20000
     }
   ]
 }

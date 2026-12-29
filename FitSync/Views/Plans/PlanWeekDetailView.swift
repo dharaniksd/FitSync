@@ -6,6 +6,14 @@ import SwiftData
 struct PlanWeekDetailView: View {
     let plan: WorkoutPlan
     let week: PlanWeek
+    @Environment(\.modelContext) private var context
+    @Query private var templates: [WorkoutTemplate]
+    @State private var repeatFailed = false
+
+    private func repeatWeek(at date: Date?) {
+        do { try LibraryWrite.save(in: context) { week.repeatStartedAt = date } }
+        catch { repeatFailed = true }
+    }
 
     @Query private var sessions: [WorkoutSession]
     @State private var resumedSession: WorkoutSession?
@@ -20,16 +28,16 @@ struct PlanWeekDetailView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(progress.summary(week))
                         .foregroundStyle(.secondary)
-                    Text(week.focus)
-                            .font(.headline)
+                        Text(week.focus)
+                            .font(Performance.TypeStyle.section)
                         if !week.weekNotes.isEmpty {
                             HStack(spacing: 6) {
                                 Image(systemName: "info.circle.fill")
-                                    .foregroundStyle(.orange)
+                                    .foregroundStyle(Performance.Ink.achievement)
                                     .font(.caption)
                                 Text(week.weekNotes)
                                     .font(.subheadline)
-                                    .foregroundStyle(.orange)
+                                    .foregroundStyle(Performance.Ink.achievement)
                             }
                         }
                     }
@@ -37,13 +45,34 @@ struct PlanWeekDetailView: View {
                     VStack(alignment: .trailing, spacing: 2) {
                         Text("\(week.trainingDays.count)")
                             .font(.title2.weight(.bold))
-                            .foregroundStyle(Color.accentColor)
+                            .foregroundStyle(Performance.Ink.accentText)
                         Text("training days")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
                 }
                 .padding(.vertical, 4)
+            }
+
+            if !week.trainingDays.isEmpty && week.trainingDays.allSatisfy({ progress.completion($0) != nil }) {
+                Section {
+                    if let start = week.repeatStartedAt {
+                        let remaining = week.trainingDays.filter { (progress.logs[$0.id]?.date ?? .distantPast) < start }
+                        if let next = remaining.first {
+                            Button("Repeat \(next.label)") { logDay = next }
+                                .disabled(sessions.contains { !$0.isFinished })
+                            Button("End repeat") { repeatWeek(at: nil) }
+                        } else {
+                            Button("Finish repeated week") { repeatWeek(at: nil) }
+                        }
+                    } else {
+                        Button("Repeat week") { repeatWeek(at: .now) }
+                            .disabled(sessions.contains { !$0.isFinished })
+                    }
+                } footer: {
+                    Text("Earlier workouts remain in history. Each scheduled day counts once toward plan completion.")
+                }
+                .alert("Couldn’t save repeat status", isPresented: $repeatFailed) { Button("OK") {} }
             }
 
             // Each day
@@ -65,6 +94,9 @@ struct PlanWeekDetailView: View {
                             .font(.subheadline)
                     } else {
                         PlanDayStatus(day: day, progress: progress)
+                        if let id = day.libraryTemplateID, let template = templates.first(where: { $0.id == id }) {
+                            NavigationLink("View original template") { TemplateDetailView(template: template) }
+                        }
                         DisclosureGroup("Exercises (\(day.exercises.count))") {
                             ForEach(day.exercises.sorted { $0.order < $1.order }) { ex in
                                 ExerciseEntryRow(entry: ex)
@@ -81,7 +113,7 @@ struct PlanWeekDetailView: View {
                 } header: {
                     HStack(spacing: 8) {
                         Circle()
-                            .fill(day.isRestDay ? Color.secondary.opacity(0.3) : Color.accentColor)
+                            .fill(day.isRestDay ? Color.secondary.opacity(0.3) : Performance.Ink.accentText)
                             .frame(width: 8, height: 8)
                         Text(day.weekdayName + "  ·  " + day.label)
                             .textCase(.none)
@@ -91,7 +123,7 @@ struct PlanWeekDetailView: View {
                 }
             }
         }
-        .listStyle(.insetGrouped)
+        .performanceList()
         .navigationTitle("Week \(plan.displayWeek(week))")
         .navigationBarTitleDisplayMode(.inline)
         .fullScreenCover(item: $resumedSession) { session in
@@ -110,19 +142,32 @@ struct PlanWeekDetailView: View {
 struct ExerciseEntryRow: View {
     let entry: PlanExerciseEntry
     @Query private var library: [Exercise]
+    @State private var preview: Exercise?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             HStack {
-                Text("\(entry.order). \(entry.exerciseName)")
+                Text("\(entry.order). \(ExerciseRegistry.resolve(entry, in: library)?.name ?? entry.exerciseName)")
                     .font(.subheadline.weight(.medium))
                 Spacer()
                 Text("\(entry.sets) × \(entry.reps)")
                     .font(.subheadline)
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(Performance.Ink.accentText)
             }
 
-            if let exercise = library.first(where: { $0.name.caseInsensitiveCompare(entry.exerciseName) == .orderedSame }) {
+            if let exercise = ExerciseRegistry.resolve(entry, in: library) {
+                Button {
+                    preview = exercise
+                } label: {
+                    HStack(spacing: Performance.Space.sm) {
+                        ExerciseArtwork(exercise: exercise, size: 64)
+                        Label("Demonstration", systemImage: "play.circle")
+                            .font(.subheadline.weight(.medium))
+                    }
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("Preview \(exercise.name)")
+                .sheet(item: $preview) { ExercisePreviewSheet(exercise: $0) }
                 ExerciseHistoryCard(exercise: exercise, target: PlannedWorkout.parseReps(entry.reps))
             }
             HStack(spacing: 12) {
@@ -135,7 +180,7 @@ struct ExerciseEntryRow: View {
                     Label(entry.entryNotes, systemImage: "info.circle")
                         .font(.caption)
                         .foregroundStyle(.blue)
-                        .lineLimit(1)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
@@ -159,7 +204,7 @@ private struct PlanDayStatus: View {
 
     var body: some View {
         if progress.activeDayID == day.id {
-            Label("In progress", systemImage: "play.circle.fill").foregroundStyle(.orange)
+            Label("In progress", systemImage: "play.circle.fill").foregroundStyle(Performance.Ink.achievement)
         } else if let log = progress.logs[day.id] {
             NavigationLink {
                 SessionDetailView(session: log)
@@ -173,7 +218,7 @@ private struct PlanDayStatus: View {
         } else if day.skippedAt != nil {
             Label("Skipped", systemImage: "forward.end").foregroundStyle(.secondary)
         } else if progress.next?.id == day.id {
-            Label("Up Next", systemImage: "arrow.right.circle.fill").foregroundStyle(Color.accentColor)
+            Label("Up Next", systemImage: "arrow.right.circle.fill").foregroundStyle(Performance.Ink.accentText)
         } else {
             Label("Pending", systemImage: "circle").foregroundStyle(.secondary)
         }
@@ -195,6 +240,7 @@ private struct PlanDayActions: View {
         VStack(alignment: .leading, spacing: 12) {
             if day.id == progress.activeDayID {
                 Button("Resume Workout", systemImage: "play.fill", action: start)
+                    .buttonStyle(PerformanceButtonStyle(kind: .primary))
             } else if progress.completion(day) != nil {
                 Button("Repeat Workout", systemImage: "repeat") { confirmingRepeat = true }
                     .disabled(hasActiveSession)
@@ -205,6 +251,7 @@ private struct PlanDayActions: View {
                 Button("Undo Skip", systemImage: "arrow.uturn.backward") { update() }
             } else {
                 Button("Start Workout", systemImage: "play.fill", action: start)
+                    .buttonStyle(PerformanceButtonStyle(kind: .primary))
                     .disabled(hasActiveSession)
                 Button("Mark as Completed", systemImage: "checkmark.circle") {
                     date = .now

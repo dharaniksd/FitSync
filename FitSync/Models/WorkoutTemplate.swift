@@ -23,6 +23,19 @@ final class WorkoutTemplate {
         self.items = []
     }
 
+    func duplicate(title: String) -> WorkoutTemplate {
+        let copy = WorkoutTemplate(title: title, notes: notes)
+        for source in sortedItems {
+            let item = TemplateItem(order: source.order, defaultSets: source.defaultSets, defaultReps: source.defaultReps)
+            item.targetSeconds = source.targetSeconds
+            item.restSeconds = source.restSeconds
+            item.perSide = source.perSide
+            item.exercise = source.exercise
+            copy.items.append(item)
+        }
+        return copy
+    }
+
     var sortedItems: [TemplateItem] {
         items.sorted { $0.order < $1.order }
     }

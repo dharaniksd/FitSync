@@ -24,15 +24,13 @@ actor AppLogger {
     private let osLog = OSLog(subsystem: "com.dharani.gym", category: "App")
     private var logEntries: [(timestamp: Date, level: LogLevel, message: String)] = []
 
-    func log(
-        _ message: String,
-        level: LogLevel = .info,
-        file: String = #fileID,
-        function: String = #function,
-        line: Int = #line
-    ) {
+    enum Event: String, Sendable {
+        case applicationError, imageUnavailable, exerciseExported, exerciseAdded
+    }
+
+    func log(_ event: Event, level: LogLevel = .info) {
         let timestamp = Date()
-        let formattedMessage = "[\(file):\(line)] \(function) - \(message)"
+        let formattedMessage = event.rawValue
 
         // Log to os_log
         os_log("%{public}@", log: osLog, type: level.osLogType, formattedMessage)

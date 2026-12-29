@@ -2,14 +2,22 @@ import SwiftUI
 import SwiftData
 
 struct EditCompletedSessionView: View {
-    @Bindable var session: WorkoutSession
+    let session: WorkoutSession
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
-    @Query(sort: \Exercise.name) private var allExercises: [Exercise]
-
+    @State private var original: HistoryDraft
+    @State private var draft: HistoryDraft
     @State private var showingAddExercise = false
-    @State private var showingSaveConfirm = false
-    @State private var editedNotes: String = ""
+    @State private var discard = false
+    @State private var saving = false
+    @State private var failure: String?
+
+    init(session: WorkoutSession) {
+        self.session = session
+        let snapshot = HistoryDraft(session)
+        _original = State(initialValue: snapshot)
+        _draft = State(initialValue: snapshot)
+    }
 
     var body: some View {
         List {
@@ -39,15 +47,21 @@ struct EditCompletedSessionView: View {
                     Text("Notes")
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                    TextField("Add notes...", text: $editedNotes, axis: .vertical)
+                    TextField("Add notes...", text: $draft.notes, axis: .vertical)
                         .lineLimit(3...6)
                         .textFieldStyle(.roundedBorder)
                 }
             }
 
             // Exercises
-            ForEach(session.sortedExercises) { se in
-                EditableExerciseSection(sessionExercise: se)
+            Section {
+                LabeledContent("Volume (kg)", value: draft.volume.formatted())
+            }
+            ForEach($draft.movements) { $movement in
+                EditableExerciseSection(movement: $movement) {
+                    let id = movement.id
+                    draft.movements.removeAll { $0.id == id }
+                }
             }
 
             // Add exercise button
@@ -68,50 +82,41 @@ struct EditCompletedSessionView: View {
                 Button("Save") {
                     saveChanges()
                 }
+                .disabled(saving)
                 .fontWeight(.semibold)
             }
             ToolbarItem(placement: .cancellationAction) {
                 Button("Cancel") {
-                    dismiss()
+                    if draft == original { dismiss() } else { discard = true }
                 }
             }
         }
         .sheet(isPresented: $showingAddExercise) {
             EditSessionExercisePicker { exercise in
-                addExercise(exercise)
+                draft.add(exercise)
                 showingAddExercise = false
             }
         }
-        .onAppear {
-            editedNotes = session.notes
+        .interactiveDismissDisabled(draft != original)
+        .confirmationDialog("Discard changes?", isPresented: $discard, titleVisibility: .visible) {
+            Button("Discard Changes", role: .destructive) { dismiss() }
+            Button("Keep Editing", role: .cancel) {}
         }
-    }
-
-    // MARK: – Actions
-
-    private func addExercise(_ exercise: Exercise) {
-        let order = session.sessionExercises.count
-        let se = SessionExercise(order: order)
-        se.session = session
-        se.exercise = exercise
-        context.insert(se)
-        // Add one default set — cardio: 10 min level 5, strength: 10 reps 0 kg
-        let entry: SetEntry
-        if exercise.isCardio {
-            entry = SetEntry(setNumber: 1, reps: 0, weight: 0, durationSeconds: 600, cardioLevel: 5)
-        } else {
-            entry = SetEntry(setNumber: 1, reps: 10, weight: 0)
-        }
-        entry.isLogged = true
-        entry.sessionExercise = se
-        context.insert(entry)
-        try? context.save()
+        .alert("Couldn’t save workout", isPresented: Binding(
+            get: { failure != nil }, set: { if !$0 { failure = nil } }
+        )) { Button("OK", role: .cancel) {} } message: { Text(failure ?? "") }
     }
 
     private func saveChanges() {
-        session.notes = editedNotes
-        try? context.save()
-        dismiss()
+        guard !saving else { return }
+        saving = true
+        do {
+            try draft.save(over: original, to: session, in: context)
+            dismiss()
+        } catch {
+            saving = false
+            failure = error.localizedDescription
+        }
     }
 
     private static let dateFormatter: DateFormatter = {
@@ -125,133 +130,108 @@ struct EditCompletedSessionView: View {
 // MARK: – Editable exercise section
 
 private struct EditableExerciseSection: View {
-    @Bindable var sessionExercise: SessionExercise
-    @Environment(\.modelContext) private var context
-
-    private var isCardio: Bool { sessionExercise.exercise?.isCardio ?? false }
+    @Binding var movement: HistoryDraft.Movement
+    let remove: () -> Void
 
     var body: some View {
         Section {
-            ForEach(sessionExercise.sortedSets) { setEntry in
-                EditableSetRow(setEntry: setEntry, isCardio: isCardio)
+            ForEach($movement.rows) { $row in
+                EditableSetRow(setEntry: $row, rules: movement.tracking)
             }
             .onDelete { indices in
-                for i in indices {
-                    let set = sessionExercise.sortedSets[i]
-                    context.delete(set)
-                }
-                try? context.save()
+                movement.rows.remove(atOffsets: indices)
+                for index in movement.rows.indices { movement.rows[index].number = index + 1 }
             }
-
-            Button {
-                addSet()
-            } label: {
-                Label("Add Set", systemImage: "plus.circle")
-                    .font(.subheadline)
-            }
-            .foregroundStyle(Color.accentColor)
+            Button("Add Set", systemImage: "plus.circle") { movement.appendSet() }
         } header: {
             HStack {
-                Text(sessionExercise.exercise?.name ?? "Exercise")
-                    .textCase(.none)
-                if isCardio {
-                    Image(systemName: "heart.fill")
-                        .font(.caption2)
-                        .foregroundStyle(.pink)
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 2)
-                        .background(Color.pink.opacity(0.12))
-                        .clipShape(Capsule())
-                }
+                Text(movement.name).textCase(.none)
+                if movement.tracking.category == "cardio" { Image(systemName: "heart.fill").foregroundStyle(.pink) }
                 Spacer()
-                Button(role: .destructive) {
-                    context.delete(sessionExercise)
-                    try? context.save()
-                } label: {
-                    Image(systemName: "trash")
-                        .font(.caption)
-                        .foregroundStyle(.red)
-                }
-                .buttonStyle(.plain)
+                Button("Remove Exercise", systemImage: "trash", role: .destructive, action: remove)
+                    .labelStyle(.iconOnly)
             }
         }
-    }
-
-    private func addSet() {
-        let nextNumber = (sessionExercise.sets.map { $0.setNumber }.max() ?? 0) + 1
-        let entry: SetEntry
-        if isCardio {
-            let prevDuration = sessionExercise.sortedSets.last?.durationSeconds ?? 600
-            let prevLevel    = sessionExercise.sortedSets.last?.cardioLevel ?? 5
-            entry = SetEntry(setNumber: nextNumber, durationSeconds: prevDuration, cardioLevel: prevLevel)
-        } else {
-            let prevWeight = sessionExercise.sortedSets.last?.weight ?? 0
-            let prevReps   = sessionExercise.sortedSets.last?.reps ?? 10
-            entry = SetEntry(setNumber: nextNumber, reps: prevReps, weight: prevWeight)
-        }
-        entry.isLogged = true
-        entry.sessionExercise = sessionExercise
-        context.insert(entry)
-        try? context.save()
     }
 }
 
-// MARK: – Editable set row
-
-private struct EditableSetRow: View {
-    @Bindable var setEntry: SetEntry
-    @Environment(\.modelContext) private var context
-    let isCardio: Bool
+struct EditableSetRow: View {
+    @Binding var setEntry: HistoryDraft.Row
+    let rules: ExerciseTracking
     @State private var settings = UserSettings.shared
-    @State private var durationText: String = ""
+    @Environment(\.locale) private var locale
+    @State private var durationText: String?
+    @State private var weightText: String?
+    @State private var repsText: String?
 
     var body: some View {
-        HStack(spacing: 12) {
-            Text("Set \(setEntry.setNumber)")
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Set \(setEntry.number)")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .frame(width: 48, alignment: .leading)
 
-            if isCardio {
+            if rules.supports("side") {
+                Picker("Side", selection: $setEntry.side) {
+                    Text("Unspecified").tag(0)
+                    Text("Left").tag(1)
+                    Text("Right").tag(2)
+                    Text("Both · per side").tag(3)
+                }
+            }
+            if rules.supports("distance") {
+                TextField("Distance (m)", value: $setEntry.distance, format: .number).keyboardType(.numberPad)
+            } else if let distance = setEntry.distance { Text("Recorded distance · \(distance) m") }
+            if rules.duration {
                 // Duration (MM:SS)
                 HStack(spacing: 4) {
                     Image(systemName: "clock")
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                    TextField("10:00", text: $durationText)
+                    TextField("10:00", text: Binding(
+                        get: { durationText ?? formatDuration(setEntry.seconds) },
+                        set: {
+                            durationText = $0
+                            setEntry.seconds = ($0.isEmpty || $0 == "0:00") && !rules.timed ? 0 : SetInput.duration($0) ?? -1
+                        }
+                    ))
                         .keyboardType(.numbersAndPunctuation)
                         .multilineTextAlignment(.trailing)
                         .frame(width: 60)
                         .textFieldStyle(.roundedBorder)
-                        .onAppear { durationText = formatDuration(setEntry.durationSeconds) }
-                        .onChange(of: durationText) { _, v in
-                            setEntry.durationSeconds = parseDuration(v)
-                            try? context.save()
-                        }
                     Text("min")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
 
-                // Level stepper
+            }
+            if rules.supports("level") {
                 HStack(spacing: 4) {
                     Image(systemName: "speedometer")
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                    Stepper(value: $setEntry.cardioLevel, in: 1...10) {
-                        Text("Lvl \(setEntry.cardioLevel)")
+                    Stepper(value: $setEntry.level, in: 1...10) {
+                        Text("Lvl \(setEntry.level)")
                             .font(.caption.bold())
                             .frame(width: 44, alignment: .trailing)
                     }
-                    .onChange(of: setEntry.cardioLevel) { _, _ in try? context.save() }
                 }
-            } else {
-                // Weight
+            }
+            if rules.load {
+                Text(rules.loadLabel)
                 HStack(spacing: 4) {
-                    TextField("0", value: Binding(
-                        get: { WeightUnit.kg.convert(setEntry.weight, to: settings.weightUnit) },
-                        set: { setEntry.weight = settings.weightUnit.convert($0, to: .kg) }
-                    ), format: .number.precision(.fractionLength(0...2)))
+                    TextField("Weight", text: Binding(
+                        get: {
+                            weightText ?? WeightUnit.kg.convert(setEntry.weight, to: settings.weightUnit)
+                                .formatted(.number.grouping(.never).precision(.fractionLength(0...2)).locale(locale))
+                        },
+                        set: {
+                            weightText = $0
+                            setEntry.weight = SetInput.weight($0, locale: locale).map {
+                                settings.weightUnit.convert($0, to: .kg)
+                            } ?? -1
+                        }
+                    ))
                         .keyboardType(.decimalPad)
                         .multilineTextAlignment(.trailing)
                         .frame(width: 60)
@@ -261,21 +241,26 @@ private struct EditableSetRow: View {
                         .foregroundStyle(.secondary)
                 }
 
-                // Reps
+            }
+            if rules.supports("reps") {
                 HStack(spacing: 4) {
-                    TextField("0", value: $setEntry.reps, format: .number)
+                    TextField("Reps", text: Binding(
+                        get: { repsText ?? String(setEntry.reps) },
+                        set: {
+                            repsText = $0
+                            setEntry.reps = SetInput.reps($0) ?? -1
+                        }
+                    ))
                         .keyboardType(.numberPad)
                         .multilineTextAlignment(.trailing)
                         .frame(width: 50)
                         .textFieldStyle(.roundedBorder)
-                    Text("reps")
+                    Text(rules.supports("side") ? "reps per side" : "reps")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
             }
         }
-        .onChange(of: setEntry.weight) { _, _ in try? context.save() }
-        .onChange(of: setEntry.reps)   { _, _ in try? context.save() }
     }
 
     private func formatDuration(_ seconds: Int) -> String {
@@ -284,12 +269,6 @@ private struct EditableSetRow: View {
         return String(format: "%d:%02d", m, s)
     }
 
-    private func parseDuration(_ text: String) -> Int {
-        let parts = text.split(separator: ":").map { Int($0) ?? 0 }
-        if parts.count == 2 { return parts[0] * 60 + parts[1] }
-        if parts.count == 1 { return parts[0] * 60 }
-        return 0
-    }
 }
 
 // MARK: – Exercise picker for editing
@@ -301,7 +280,8 @@ private struct EditSessionExercisePicker: View {
     @Environment(\.dismiss) private var dismiss
 
     private var filtered: [Exercise] {
-        search.isEmpty ? exercises : exercises.filter {
+        let available = exercises.filter { $0.redirectID == nil }
+        return search.isEmpty ? available : available.filter {
             $0.name.localizedCaseInsensitiveContains(search)
         }
     }
@@ -329,3 +309,34 @@ private struct EditSessionExercisePicker: View {
         }
     }
 }
+
+#if DEBUG
+struct HistoryDraftFixture: View {
+    @Environment(\.modelContext) private var context
+    @Query private var rows: [WorkoutSession]
+    @State private var prepared = false
+
+    var body: some View {
+        NavigationStack {
+            if let row = rows.first {
+                SessionDetailView(session: row)
+            } else if prepared {
+                Text("No synthetic workouts")
+            } else {
+                ProgressView().task {
+                    let session = WorkoutSession(isFinished: true, completedAt: .now)
+                    session.savedWorkoutName = "Synthetic workout"
+                    session.healthWorkoutID = UUID()
+                    context.insert(session)
+                    do {
+                        try context.save()
+                        prepared = true
+                    } catch {
+                        assertionFailure("Unable to prepare synthetic history")
+                    }
+                }
+            }
+        }
+    }
+}
+#endif

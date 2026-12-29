@@ -18,6 +18,7 @@ struct CachedAsyncImage<Content: View>: View {
     var body: some View {
         content(phase)
             .task(id: url) {
+                phase = .empty
                 if let url = url {
                     await loadImage(from: url)
                 }
@@ -26,15 +27,19 @@ struct CachedAsyncImage<Content: View>: View {
 
     private func loadImage(from url: URL) async {
         do {
+            guard url.scheme?.lowercased() == "https", url.host != nil,
+                  url.user == nil, url.password == nil else { throw URLError(.unsupportedURL) }
             let (data, _) = try await URLSession.cachedImageSession.data(from: url)
+            guard !Task.isCancelled else { return }
             if let image = UIImage(data: data) {
                 phase = .success(Image(uiImage: image))
             } else {
                 phase = .failure(CachedImageError.invalidImageData)
             }
         } catch {
+            guard !Task.isCancelled else { return }
             phase = .failure(error)
-            await AppLogger.shared.log("Failed to load image from \(url): \(error.localizedDescription)", level: .warning)
+            await AppLogger.shared.log(.imageUnavailable, level: .warning)
         }
     }
 }
